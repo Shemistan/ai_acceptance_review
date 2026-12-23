@@ -79,7 +79,10 @@ func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc r
 	if policy.Sensitive(get("request-id")) {
 		return 2, errors.New("policy_denied")
 	}
-	if o.command == "report" && (get("format") == "fix-prompt" || get("format") == "html") {
+	if o.command == "feedback" || o.command == "report" && get("format") == "fix-prompt" {
+		return fixCommand(ctx, o, out)
+	}
+	if o.command == "report" && get("format") == "html" {
 		return 2, errors.New("unsupported: report format")
 	}
 	if o.command == "recheck" || o.command == "status" || o.command == "report" || o.command == "cancel" || o.command == "requirements approve" || has("plan revise") {
