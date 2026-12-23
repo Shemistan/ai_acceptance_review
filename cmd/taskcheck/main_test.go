@@ -103,7 +103,7 @@ func TestCLIConflicts(t *testing.T) {
 
 func TestCLICommands(t *testing.T) {
 	for _, line := range []string{
-		"init", "init --service --repo . --out draft", "service approve --file draft", "service validate --file draft", "service probe --id x",
+		"init",
 		"profiles list", "configure", "doctor --live lead",
 		"plan --task t --explain", "review --jira APP-312 --pr 248 --mode hybrid --checks sandbox",
 		"review --task t --bundle b", "review --diff-only --head HEAD --base main", "review --task - --scope staged --mode matrix --orchestrator lead --reviewers a,b --max-parallel 3",

@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:service_registry",
+  "type": "object",
+  "properties": {
+    "schema_version": {"type":"integer","const":1},
+    "version": {"type":"integer","minimum":1,"maximum":1000000},
+    "subject_id": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+    "service_id": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+    "processes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "unit_id": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+          "build": {"type":"array","items":{"type":"string","minLength":1,"maxLength":4096},"minItems":0,"maxItems":128},
+          "start": {"type":"array","items":{"type":"string","minLength":1,"maxLength":4096},"minItems":1,"maxItems":128},
+          "readiness": {"type":"string","minLength":1,"maxLength":2048},
+          "depends_on": {
+            "type": "array",
+            "items": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+            "minItems": 0,
+            "maxItems": 1024,
+            "uniqueItems": true
+          }
+        },
+        "required": ["unit_id","build","start","readiness","depends_on"],
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "maxItems": 128
+    },
+    "stop_order": {
+      "type": "array",
+      "items": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+      "minItems": 1,
+      "maxItems": 1024,
+      "uniqueItems": true
+    },
+    "roles": {
+      "type": "object",
+      "propertyNames": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+      "additionalProperties": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+      "minProperties": 1,
+      "maxProperties": 512
+    },
+    "fixtures": {
+      "type": "array",
+      "items": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+      "minItems": 1,
+      "maxItems": 1024,
+      "uniqueItems": true
+    },
+    "cleanup": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+    "probe_writes": {"type":"boolean"},
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "check_id": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+          "executor": {"type":"string","enum":["http","browser","go"]},
+          "image": {"type":"string","pattern":"^[a-zA-Z0-9./:_-]+@sha256:[0-9a-f]{64}$","maxLength":512},
+          "env": {
+            "type": "array",
+            "items": {"type":"string","pattern":"^[A-Za-z_][A-Za-z0-9_]{0,127}$"},
+            "minItems": 0,
+            "maxItems": 128,
+            "uniqueItems": true
+          },
+          "limits": {
+            "type": "object",
+            "properties": {
+              "max_steps": {"type":"integer","minimum":1,"maximum":1024},
+              "max_rows": {"type":"integer","minimum":1,"maximum":1000000},
+              "timeout_seconds": {"type":"integer","minimum":1,"maximum":3600}
+            },
+            "required": ["max_steps","max_rows","timeout_seconds"],
+            "additionalProperties": false
+          },
+          "first": {
+            "type": "array",
+            "items": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+            "minItems": 1,
+            "maxItems": 1024,
+            "uniqueItems": true
+          },
+          "operations": {"type":"array","items":{"$ref":"urn:taskcheck:v1:operation"},"minItems":1,"maxItems":1024}
+        },
+        "required": ["check_id","executor","image","env","limits","first","operations"],
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "maxItems": 128
+    },
+    "unresolved": {"type":"array","items":{"type":"string","minLength":1,"maxLength":512},"minItems":0,"maxItems":1024},
+    "suggestions": {
+      "type": "array",
+      "items": {"$ref":"urn:taskcheck:v1:discovery#/properties/signals/items"},
+      "minItems": 0,
+      "maxItems": 50000
+    },
+    "interfaces": {
+      "type": "array",
+      "items": {"$ref":"urn:taskcheck:v1:discovery#/properties/interfaces/items"},
+      "minItems": 0,
+      "maxItems": 50000
+    }
+  },
+  "required": [
+    "schema_version",
+    "version",
+    "subject_id",
+    "service_id",
+    "processes",
+    "stop_order",
+    "roles",
+    "fixtures",
+    "cleanup",
+    "probe_writes",
+    "checks"
+  ],
+  "additionalProperties": false
+}

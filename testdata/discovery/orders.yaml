@@ -1,0 +1,64 @@
+schema_version: 1
+version: 1
+subject_id: main
+service_id: orders
+processes:
+  - unit_id: api
+    build: [go, build, .]
+    start: [./orders]
+    readiness: /ready
+    depends_on: []
+stop_order: [api]
+roles: {reader: synthetic-reader}
+fixtures: [empty-tenant]
+cleanup: reset-tenant
+probe_writes: false
+checks:
+  - check_id: orders-http
+    executor: http
+    image: "example.invalid/orders@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    env: []
+    limits: {max_steps: 6, max_rows: 100, timeout_seconds: 30}
+    first: [seed-order, list-orders]
+    operations:
+      - operation_id: seed-order
+        effect: fixture_write
+        roles: [reader]
+        surface: fixture
+        inputs:
+          state: {type: string, required: true, enum: [active, archived]}
+        outputs: {id: string}
+        comparators: []
+        preconditions: []
+        next: [seed-order, list-orders]
+        probe: false
+      - operation_id: list-orders
+        effect: read
+        surface: http_json
+        roles: [reader]
+        method: GET
+        path: /orders
+        inputs:
+          include_archived: {type: boolean, required: false}
+          limit: {type: integer, rows: true, required: false}
+          after: {type: string, required: false, source: fixture}
+        outputs: {ids: "array<string>", accepted: boolean}
+        extract: {ids: /ids, accepted: /accepted}
+        comparators: [id_set_equal_v1, size_v1, equal_v1]
+        preconditions: [reader_verified, complete]
+        next: [list-orders, export-orders]
+        probe: true
+      - operation_id: export-orders
+        effect: read
+        surface: http_csv
+        roles: [reader]
+        method: GET
+        path: /orders.csv
+        inputs:
+          include_archived: {type: boolean, required: false}
+        outputs: {ids: "array<string>"}
+        extract: {ids: order_id}
+        comparators: [id_set_equal_v1]
+        preconditions: [reader_verified, complete]
+        next: [export-orders]
+        probe: false

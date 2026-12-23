@@ -85,6 +85,9 @@ func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc r
 	if o.command == "recheck" || o.command == "status" || o.command == "report" || o.command == "cancel" || o.command == "requirements approve" || has("plan revise") {
 		return stored(ctx, o, in, out, proc)
 	}
+	if strings.HasPrefix(o.command, "service ") || o.command == "discover" || o.command == "init" && has("service") {
+		return serviceCommand(ctx, o, in, out, proc)
+	}
 	working := o.command == "review" || has("explain")
 	switch o.command {
 	case "plan", "review":

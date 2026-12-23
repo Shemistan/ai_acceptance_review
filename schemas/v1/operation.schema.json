@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:operation",
+  "type": "object",
+  "properties": {
+    "operation_id": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+    "effect": {"type":"string","enum":["read","write","fixture_write"]},
+    "surface": {"type":"string","enum":["http_json","http_csv","http_html","browser","fixture"]},
+    "method": {"type":"string","enum":["GET","POST","PUT","DELETE","PATCH","HEAD","OPTIONS"]},
+    "path": {"type":"string","minLength":1,"maxLength":2048},
+    "roles": {
+      "type": "array",
+      "items": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+      "minItems": 0,
+      "maxItems": 1024,
+      "uniqueItems": true
+    },
+    "inputs": {
+      "type": "object",
+      "propertyNames": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "type": {"type":"string","pattern":"^(string|boolean|integer|number|null|array<(string|boolean|integer|number)>)$"},
+          "required": {"type":"boolean"},
+          "enum": {
+            "type": "array",
+            "items": {"type":"string","minLength":0,"maxLength":1024},
+            "minItems": 1,
+            "maxItems": 512,
+            "uniqueItems": true
+          },
+          "source": {"type":"string","enum":["literal","ref","fixture"]},
+          "rows": {"type":"boolean"}
+        },
+        "required": ["type","required"],
+        "additionalProperties": false
+      },
+      "minProperties": 0,
+      "maxProperties": 512
+    },
+    "outputs": {
+      "type": "object",
+      "propertyNames": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_-]{0,127}$"},
+      "additionalProperties": {"type":"string","pattern":"^(string|boolean|integer|number|null|array<(string|boolean|integer|number)>)$"},
+      "minProperties": 0,
+      "maxProperties": 512
+    },
+    "extract": {
+      "type": "object",
+      "propertyNames": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_-]{0,127}$"},
+      "additionalProperties": {"type":"string","minLength":1,"maxLength":2048},
+      "minProperties": 0,
+      "maxProperties": 512
+    },
+    "comparators": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "equal_v1",
+          "not_equal_v1",
+          "lt_v1",
+          "lte_v1",
+          "gt_v1",
+          "gte_v1",
+          "present_v1",
+          "absent_v1",
+          "contains_v1",
+          "not_contains_v1",
+          "size_v1",
+          "id_set_equal_v1",
+          "set_equal_v1",
+          "list_equal_v1",
+          "multiset_equal_v1",
+          "phone_digits_v1"
+        ]
+      },
+      "minItems": 0,
+      "maxItems": 32,
+      "uniqueItems": true
+    },
+    "preconditions": {
+      "type": "array",
+      "items": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+      "minItems": 0,
+      "maxItems": 1024,
+      "uniqueItems": true
+    },
+    "next": {
+      "type": "array",
+      "items": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+      "minItems": 0,
+      "maxItems": 1024,
+      "uniqueItems": true
+    },
+    "probe": {"type":"boolean"},
+    "excluded": {"type":"boolean"},
+    "source": {"type":"string","minLength":1,"maxLength":8192}
+  },
+  "required": ["operation_id","effect","surface","roles","inputs","outputs","comparators","preconditions","next","probe"],
+  "additionalProperties": false
+}
