@@ -1,0 +1,21 @@
+version: 1
+profiles:
+  lead: {adapter: claude-code, family: claude, model: default, auth: cli, capabilities: [text, structured], max_parallel: 1}
+  coder: {adapter: codex-cli, family: codex, model: default, auth: cli, capabilities: [text, structured], max_parallel: 1}
+orchestration:
+  mode: hybrid
+  orchestrator: lead
+  extractor: lead
+  auditor: coder
+  reviewers: [lead, coder]
+  hybrid: {duplicate_from: high, distinct_profiles: 2, require_distinct_families: true}
+limits:
+  parallel: 2
+  max_calls: 24
+  cost_policy: observe
+checks: {mode: sandbox, allowed: [orders-http]}
+privacy:
+  allowed_profiles: [lead, coder]
+  models: allowed_profiles
+  network: allowlist
+  host_output: deny

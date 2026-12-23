@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -380,6 +381,7 @@ func ordersCases(t *testing.T, live bool) {
 		code    int
 	}{{"a", 10}, {"b", 0}, {"c", 10}, {"c", 10}} {
 		r := d.review(t, tc.version, tc.code)
+		t.Logf("orders %s execution=%s observations=%d %s (%d)", tc.version, r.Execution, len(r.Observations), r.Verdict, r.Exit)
 		if len(r.Observations) != 4 {
 			t.Fatal("expected four projections")
 		}
@@ -394,6 +396,7 @@ func ordersCases(t *testing.T, live bool) {
 		}
 	}
 	gap := setupReview(t, "orders", "partial", live).review(t, "b", 20)
+	t.Logf("orders partial execution=%s observations=%d %s (%d)", gap.Execution, len(gap.Observations), gap.Verdict, gap.Exit)
 	if len(gap.Obligations) != 4 || len(gap.Observations) != 2 || gap.Criteria[2].Status != "not_verified" || gap.Criteria[3].Status != "not_verified" {
 		t.Fatal("lost CSV obligations")
 	}
@@ -493,7 +496,9 @@ func TestT21_ReplayExamples(t *testing.T) {
 			t.Fatal(err)
 		}
 		write(t, filepath.Join(dir, r.Verdict+".json"), append(data, '\n'))
-		write(t, filepath.Join(dir, r.Verdict+".md"), d.dispatch(t, 0, nil, "report", r.RunID, "--format", "md"))
+		md := d.dispatch(t, 0, nil, "report", r.RunID, "--format", "md")
+		// Empty optional fields can leave spaces at the ends of exported lines.
+		write(t, filepath.Join(dir, r.Verdict+".md"), regexp.MustCompile(`(?m)[ \t]+$`).ReplaceAll(md, nil))
 		t.Logf("simulation=true execution=replay %s (%d)", r.Verdict, r.Exit)
 	}
 	bad := d.review(t, "a", 10)

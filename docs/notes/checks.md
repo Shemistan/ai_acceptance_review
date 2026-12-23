@@ -55,7 +55,7 @@ Go 1.27.5 darwin/arm64 из локального кэша через PATH. Ис�
 skip='^(TestE2E_.*|TestT02_.*|TestLocalDiscovery|TestT03_GitScopes|TestT03_SourceChanged|TestT78_SeparateHistories|TestT36_T41_TestChanges|TestT21_T34_T36_T41_T42_T50_T55_T59_T67_Contacts|TestT45_Members|TestT57_T69_Orders|TestT70_T71_T72_WebAssets|TestT73_T74_T75_Learning)$'
 ```
 
-**Blocked.** В `TestT21_T45_T57_T69_T73_T74_Live` и `TestT36_T51_Live` запрос Docker Engine `GET /version` остановлен песочницей с ошибкой `dial unix /Users/stalyzade/.docker/run/docker.sock: connect: operation not permitted`. Ограничение не обходилось. До `demo.Generate` и запуска контейнеров дело не дошло. Выполнены проверки на двойнике Engine с зашифрованным обменом и `httptest.ResponseRecorder`. Реальный Chrome в `TestT70_T71_LiveBrowser` также не запускался. Проверены двойник сессии и синтетические PNG. Успех интеграции с Docker, Chrome и итоговые коды вердикта не подтверждены.
+**Blocked.** В `TestT21_T45_T57_T69_T73_T74_Live` и `TestT36_T51_Live` запрос Docker Engine `GET /version` остановлен песочницей с ошибкой `dial unix $HOME/.docker/run/docker.sock: connect: operation not permitted`. Ограничение не обходилось. До `demo.Generate` и запуска контейнеров дело не дошло. Выполнены проверки на двойнике Engine с зашифрованным обменом и `httptest.ResponseRecorder`. Реальный Chrome в `TestT70_T71_LiveBrowser` также не запускался. Проверены двойник сессии и синтетические PNG. Успех интеграции с Docker, Chrome и итоговые коды вердикта не подтверждены.
 
 ## Цели Makefile для интеграции
 

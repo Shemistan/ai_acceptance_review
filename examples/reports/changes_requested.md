@@ -30,7 +30,7 @@ main · branch · база 7021b0a956035bc68268998443c61d22fba4571468a53341f9489
 - csv-viewer · csv-viewer · AC-02
 - go-tests · go-tests · AC-01
 
-## Назначения Auto
+## Назначения auto
 - security-engineer · solo · selected · authz · T1 · права · authz · T1 · права
 - backend-developer · solo · selected · api · AC-01 · api, AC-01@http_html, AC-01@http_json · api · AC-01 · api, AC-01@http_html, AC-01@http_json
 - business-analyst · solo · selected · Критериев 2, вопросов владельцу 0 · Критериев 2, вопросов владельцу 0
@@ -54,15 +54,15 @@ main · branch · база 7021b0a956035bc68268998443c61d22fba4571468a53341f9489
 
 ## Замечания и спорные выводы
 - F-78c3573518f554a0 · confirmed · high · unknown · Нарушено обязательное условие · evidence/E-244e799e9fd5fa719c4528519e33cca951a60fb6af36a1123b651d5862871713.json:1 · AC-02
-  - Ожидалось Исходный номер недоступен в CSV. Наблюдение phone_digits_v1 · {"status":200,"media_type":"text/csv","present":true,"null":false,"count":2,"phone_found":true,"target_found":true}. Шаги — csv-viewer → export. 
+  - Ожидалось Исходный номер недоступен в CSV. Наблюдение phone_digits_v1 · {"status":200,"media_type":"text/csv","present":true,"null":false,"count":2,"phone_found":true,"target_found":true}. Шаги — csv-viewer → export.
 
 ## Задания и расходы
 
 2026-12-23 00:00:00 +0000 UTC — 2026-12-23 00:00:00 +0000 UTC. Вызовов 7/12, проверок исполнено 4. Цена неизвестна.
-- audit-1 · requirements-auditor · solo → solo · recording · succeeded · 1 выз. 
-- extract-1 · requirements-extractor · solo → solo · recording · succeeded · 1 выз. 
-- plan-1 · planner · solo → solo · recording · succeeded · 1 выз. 
-- review-backend-developer · backend-developer · solo → solo · recording · succeeded · 1 выз. 
-- review-business-analyst · business-analyst · solo → solo · recording · succeeded · 1 выз. 
-- review-qa-engineer · qa-engineer · solo → solo · recording · succeeded · 1 выз. 
-- review-security-engineer · security-engineer · solo → solo · recording · succeeded · 1 выз. 
+- audit-1 · requirements-auditor · solo → solo · recording · succeeded · 1 выз.
+- extract-1 · requirements-extractor · solo → solo · recording · succeeded · 1 выз.
+- plan-1 · planner · solo → solo · recording · succeeded · 1 выз.
+- review-backend-developer · backend-developer · solo → solo · recording · succeeded · 1 выз.
+- review-business-analyst · business-analyst · solo → solo · recording · succeeded · 1 выз.
+- review-qa-engineer · qa-engineer · solo → solo · recording · succeeded · 1 выз.
+- review-security-engineer · security-engineer · solo → solo · recording · succeeded · 1 выз.

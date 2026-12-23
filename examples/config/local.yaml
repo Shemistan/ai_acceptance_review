@@ -1,0 +1,19 @@
+version: 1
+profiles:
+  local:
+    adapter: external-json-v1
+    binary: /opt/taskcheck/bin/local-model-adapter
+    model: local-model
+    auth: cli
+    capabilities: [text, structured]
+    max_parallel: 1
+orchestration:
+  mode: auto
+  orchestrator: local
+  reviewers: [local]
+limits: {parallel: 1, max_calls: 12, cost_policy: observe}
+privacy:
+  models: local_only
+  network: offline
+  allowed_profiles: [local]
+  host_output: deny

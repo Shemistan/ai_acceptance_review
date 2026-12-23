@@ -25,7 +25,13 @@ import (
 	"github.com/Shemistan/taskcheck/schemas/v1"
 )
 
+var version = "dev"
+
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--version" {
+		fmt.Println("taskcheck", version)
+		return
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	code := run(ctx, os.Args[1:], os.Stdin, os.Stdout, os.Stderr, runner.Local{})
 	stop()

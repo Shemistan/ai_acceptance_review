@@ -49,7 +49,7 @@ Go 1.27.5 darwin/arm64 выбран из локального кэша чере�
 | `go test -race -count=10 ./internal/sandbox/...` | PASS, десять повторов |
 | `go test -count=1 -v -tags sandbox ./internal/sandbox/...` | SKIP живого теста, код команды 0 |
 
-Ошибка при обращении к `/version` — `Get "http://docker/version": unsupported: Docker socket unavailable: dial unix /Users/stalyzade/.docker/run/docker.sock: connect: operation not permitted`. Ограничение среды не обходили. Вместо живого Engine проверили протокол на подменном HTTP-транспорте и жизненный цикл на двойнике Engine.
+Ошибка при обращении к `/version` — `Get "http://docker/version": unsupported: Docker socket unavailable: dial unix $HOME/.docker/run/docker.sock: connect: operation not permitted`. Ограничение среды не обходили. Вместо живого Engine проверили протокол на подменном HTTP-транспорте и жизненный цикл на двойнике Engine.
 
 Следующий шаг — повторить последнюю команду в среде с доступом к указанному Docker-сокету и убедиться, что живой тест прошёл без SKIP.
 

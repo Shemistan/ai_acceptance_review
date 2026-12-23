@@ -29,7 +29,7 @@ main · branch · база 7021b0a956035bc68268998443c61d22fba4571468a53341f9489
 - csv-viewer · csv-viewer · AC-02
 - go-tests · go-tests · AC-01
 
-## Назначения Auto
+## Назначения auto
 - security-engineer · solo · selected · authz · T1 · права · authz · T1 · права
 - backend-developer · solo · selected · api · AC-01 · api, AC-01@http_html, AC-01@http_json · api · AC-01 · api, AC-01@http_html, AC-01@http_json
 - business-analyst · solo · selected · Критериев 2, вопросов владельцу 0 · Критериев 2, вопросов владельцу 0
@@ -59,11 +59,11 @@ main · branch · база 7021b0a956035bc68268998443c61d22fba4571468a53341f9489
 ## Задания и расходы
 
 2026-12-23 00:00:00 +0000 UTC — 2026-12-23 00:00:00 +0000 UTC. Вызовов 7/12, проверок исполнено 4. Цена неизвестна.
-- audit-1 · requirements-auditor · solo → solo · recording · succeeded · 1 выз. 
-- extract-1 · requirements-extractor · solo → solo · recording · succeeded · 1 выз. 
-- plan-1 · planner · solo → solo · recording · succeeded · 1 выз. 
-- review-backend-developer · backend-developer · solo → solo · recording · succeeded · 1 выз. 
-- review-business-analyst · business-analyst · solo → solo · recording · succeeded · 1 выз. 
-- review-qa-engineer · qa-engineer · solo → solo · recording · succeeded · 1 выз. 
-- review-security-engineer · security-engineer · solo → solo · recording · succeeded · 1 выз. 
+- audit-1 · requirements-auditor · solo → solo · recording · succeeded · 1 выз.
+- extract-1 · requirements-extractor · solo → solo · recording · succeeded · 1 выз.
+- plan-1 · planner · solo → solo · recording · succeeded · 1 выз.
+- review-backend-developer · backend-developer · solo → solo · recording · succeeded · 1 выз.
+- review-business-analyst · business-analyst · solo → solo · recording · succeeded · 1 выз.
+- review-qa-engineer · qa-engineer · solo → solo · recording · succeeded · 1 выз.
+- review-security-engineer · security-engineer · solo → solo · recording · succeeded · 1 выз.
 - Полный повтор без переноса доказательств.

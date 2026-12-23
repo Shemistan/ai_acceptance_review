@@ -11,3 +11,5 @@ tmp/
 .superpowers/
 global/backup/claude-home/skills/**/__pycache__/
 global/backup/claude-home/skills/**/*.pyc
+
+/dist/

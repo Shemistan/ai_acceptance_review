@@ -1,0 +1,39 @@
+name: TaskCheck
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  offline:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      GOFLAGS: -mod=readonly
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go mod download
+      - name: Offline acceptance
+        run: |
+          export GOPROXY=off
+          go version
+          make build fmt-check
+          go vet ./...
+          go test ./...
+          go test -race ./...
+          make test-contracts test-e2e test-plugins test-discovery test-routing test-host-contracts test-eval demo
+      - name: Reproducible distribution
+        run: |
+          export GOPROXY=off
+          make dist
+          cp dist/SHA256SUMS tmp/first
+          make dist
+          cmp tmp/first dist/SHA256SUMS
+          cd dist && shasum -a 256 -c SHA256SUMS

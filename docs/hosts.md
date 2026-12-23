@@ -9,9 +9,9 @@
 | Компонент | Что проверено | Что ещё требуется |
 |---|---|---|
 | Обе упаковки 0.1.0, Bash 3.2.57, macOS arm64 | Структура, явный вызов, протокол v1, доставка на двойнике | Проверить также на Linux amd64 и arm64 |
-| CLI в этом дереве | Контракт Go `report.Host` и схема `host_summary` | Для новых рабочих запусков формат ещё ограничен, `configure` и `recheck` не реализованы в этой сборке |
-| Claude Code | Подтверждённых версий нет | Проверить `--plugin-dir`, явные команды и передачу окружения |
-| Codex | Подтверждённых версий нет | Проверить формат локального marketplace, установку, выбор навыка и доступ к скрипту из другого каталога |
+| CLI в этом дереве | Контракт Go `report.Host` и схема `host_summary` | Проверить рабочие запуски через оба хоста. Команда `configure` пока возвращает `unsupported` |
+| Claude Code | 2.1.352, только локальная справка | Проверить `--plugin-dir`, явные команды и передачу окружения |
+| Codex | 0.170.0, только локальная справка | Проверить формат локального marketplace, установку, выбор навыка и доступ к скрипту из другого каталога |
 
 Ниже приведена процедура ручной проверки, которую нужно выполнять только в выделенной
 тестовой среде. Используйте отдельную учётную запись ОС без ключей и системных сеансов
@@ -43,7 +43,8 @@ export XDG_CACHE_HOME="$lab/cache" CLAUDE_CONFIG_DIR="$lab/claude" CODEX_HOME="$
 export TASKCHECK_HOST_HOME="$lab/host"
 mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_STATE_HOME" "$XDG_CACHE_HOME" \
   "$CLAUDE_CONFIG_DIR" "$CODEX_HOME" "$lab/project" "$lab/host/bin" "$lab/host/requests" || exit 1
-install -m 700 "$SRC/tmp/taskcheck" "$lab/host/bin/taskcheck" || exit 1
+"$SRC/scripts/install.sh" --binary "$SRC/tmp/taskcheck" --prefix "$lab/host" \
+  --claude-profile "$CLAUDE_CONFIG_DIR" --codex-profile "$CODEX_HOME" || exit 1
 export PATH="$lab/host/bin:$PATH"
 cd "$lab/project" || exit 1
 command -v taskcheck
@@ -51,17 +52,14 @@ taskcheck doctor --format json
 ```
 
 В терминале убедитесь, что найден именно `$lab/host/bin/taskcheck`, а `schemas` содержит
-`v1 OK`. Сверьте версию поставки и возможности команд с локальной справкой. Для CLI
-этого дерева используйте версию сборки и схему из doctor, у CLI нет команды version.
+`v1 OK`. Сверьте `taskcheck --version` и [условия допуска](cli-compatibility.md).
 Проверьте выбранную операцию на синтетических данных с `--format host-summary`.
 Отказ или отсутствие нужной возможности означает `incompatible` для этой операции.
 
 Подготовьте в `$lab/project` синтетический репозиторий с файлом `task.md` и известными
 ревизиями. Для команд чтения подойдёт сохранённый там же тестовый запуск с известным ID.
-Выберите в доверенном терминале профиль с разрешением на сводку. Для навыка configure
-владелец заранее помещает проверенный файл без секретов в `$lab/host/config.yaml`.
-Без TTY плагин передаст его с `--non-interactive`. Для интерактивной настройки
-используйте `taskcheck configure` в терминале на поддерживающей её сборке.
+Выберите в доверенном терминале профиль с разрешением на сводку. В этой сборке проверьте YAML через `taskcheck config validate --config FILE`
+и поместите его в `$XDG_CONFIG_HOME/taskcheck/config.yaml`.
 
 Только после проверки совместимости и согласования передачи сводки выбранному хосту
 отметьте результат для **этого** временного профиля. Это локальная проверка совместимости.
@@ -80,7 +78,7 @@ printf '%s\n' 'v1 summary' > "$TASKCHECK_HOST_HOME/verified"
 claude --version
 claude --help
 claude auth status
-claude --plugin-dir "$SRC/plugins/claude/taskcheck"
+claude --plugin-dir "$CLAUDE_CONFIG_DIR/plugins/taskcheck"
 ```
 
 Убедитесь, что появились ровно шесть навыков TaskCheck. Сначала вызовите
@@ -106,7 +104,7 @@ codex plugin marketplace add --help
 На версиях с поддержкой локального пути в этой команде выполните в тестовом профиле
 
 ```bash
-codex plugin marketplace add "$SRC/plugins/codex/taskcheck"
+codex plugin marketplace add "$CODEX_HOME/plugins/taskcheck"
 codex
 ```
 
@@ -125,7 +123,7 @@ RUN_ID. Аналогично проверьте **review** с `task.md main HEAD
 | plan | `FILE BASE HEAD` | `plan --explain`, для явно запрошенной локальной оценки только `plan --dry-run` |
 | status | `RUN_ID` либо `--request-id KEY` | Чтение состояния |
 | report | `RUN_ID` | Только сводка |
-| configure | Нет | Настройка из подготовленного владельцем файла |
+| configure | Нет | Требует поддержки configure в CLI |
 | recheck | `RUN_ID HEAD` | Новая проверка исправлений |
 
 Файл указывайте относительно проекта. Обёртка принимает простые пути и ревизии

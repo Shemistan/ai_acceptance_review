@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "approved_by": "demo-owner",
+  "approved_at": "2026-12-23T00:00:00Z",
+  "source_hashes": {
+    "T1": "9f93f0baabc84a0327c767f22ff3a25ce8a701483d01c2a60bd9d5347e6f433e"
+  },
+  "criteria": [
+    {
+      "criterion_id": "AC-01",
+      "source": {
+        "id": "T1",
+        "start_byte": 132,
+        "end_byte": 195,
+        "start_line": 3,
+        "end_line": 3,
+        "quote": "Скрыть номер на странице карточки."
+      },
+      "precondition_sources": [
+        {
+          "id": "T1",
+          "start_byte": 0,
+          "end_byte": 7,
+          "start_line": 1,
+          "end_line": 1,
+          "quote": "APP-312"
+        },
+        {
+          "id": "T1",
+          "start_byte": 8,
+          "end_byte": 131,
+          "start_line": 2,
+          "end_line": 2,
+          "quote": "Пользователь viewer не имеет права получать исходный телефон клиента."
+        }
+      ],
+      "given": "viewer",
+      "when": "Открывает карточку",
+      "then": "Исходный телефон недоступен в карточке и API",
+      "surfaces": [
+        "http_html",
+        "http_json"
+      ],
+      "evidence_required": [
+        "behavior"
+      ],
+      "mandatory": true,
+      "question": ""
+    },
+    {
+      "criterion_id": "AC-02",
+      "source": {
+        "id": "T1",
+        "start_byte": 196,
+        "end_byte": 244,
+        "start_line": 4,
+        "end_line": 4,
+        "quote": "Скрыть номер в CSV-выгрузке."
+      },
+      "precondition_sources": [
+        {
+          "id": "T1",
+          "start_byte": 0,
+          "end_byte": 7,
+          "start_line": 1,
+          "end_line": 1,
+          "quote": "APP-312"
+        },
+        {
+          "id": "T1",
+          "start_byte": 8,
+          "end_byte": 131,
+          "start_line": 2,
+          "end_line": 2,
+          "quote": "Пользователь viewer не имеет права получать исходный телефон клиента."
+        }
+      ],
+      "given": "viewer",
+      "when": "Выгружает CSV",
+      "then": "Исходный телефон недоступен в CSV",
+      "surfaces": [
+        "http_csv"
+      ],
+      "evidence_required": [
+        "behavior"
+      ],
+      "mandatory": true,
+      "question": ""
+    }
+  ],
+  "fragments": [
+    {
+      "source": {
+        "id": "T1",
+        "start_byte": 0,
+        "end_byte": 7,
+        "start_line": 1,
+        "end_line": 1,
+        "quote": "APP-312"
+      },
+      "criterion_id": "AC-01",
+      "decision": "mapped",
+      "reason": "Предусловие"
+    },
+    {
+      "source": {
+        "id": "T1",
+        "start_byte": 8,
+        "end_byte": 131,
+        "start_line": 2,
+        "end_line": 2,
+        "quote": "Пользователь viewer не имеет права получать исходный телефон клиента."
+      },
+      "criterion_id": "AC-01",
+      "decision": "mapped",
+      "reason": "Предусловие"
+    },
+    {
+      "source": {
+        "id": "T1",
+        "start_byte": 132,
+        "end_byte": 195,
+        "start_line": 3,
+        "end_line": 3,
+        "quote": "Скрыть номер на странице карточки."
+      },
+      "criterion_id": "AC-01",
+      "decision": "mapped",
+      "reason": "Отдельное действие"
+    },
+    {
+      "source": {
+        "id": "T1",
+        "start_byte": 196,
+        "end_byte": 244,
+        "start_line": 4,
+        "end_line": 4,
+        "quote": "Скрыть номер в CSV-выгрузке."
+      },
+      "criterion_id": "AC-02",
+      "decision": "mapped",
+      "reason": "Отдельное действие"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+version: 1
+reason: "Выгрузка может форматировать номер"
+changes:
+  - op: clarify_criterion
+    criterion_id: AC-02
+    text: "Viewer не получает исходный номер даже с пробелами или скобками"
+  - op: include_scenario
+    scenario_id: viewer-export
+    check_id: csv-viewer
+    criterion_ids: [AC-02]
