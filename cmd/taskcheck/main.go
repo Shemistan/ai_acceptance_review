@@ -1,0 +1,276 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/Shemistan/taskcheck/internal/app"
+	"github.com/Shemistan/taskcheck/internal/config"
+	"github.com/Shemistan/taskcheck/internal/discovery"
+	"github.com/Shemistan/taskcheck/internal/policy"
+	"github.com/Shemistan/taskcheck/internal/runner"
+	"github.com/Shemistan/taskcheck/internal/snapshot"
+	"github.com/Shemistan/taskcheck/internal/source"
+	"github.com/Shemistan/taskcheck/schemas/v1"
+)
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	code := run(ctx, os.Args[1:], os.Stdin, os.Stdout, os.Stderr, runner.Local{})
+	stop()
+	os.Exit(code)
+}
+
+func run(ctx context.Context, args []string, in io.Reader, out, diag io.Writer, proc runner.Process) int {
+	o, err := parse(args)
+	code := 2
+	if err == nil {
+		code, err = execute(ctx, o, in, out, proc)
+	}
+	if err != nil && ctx.Err() != nil {
+		code, err = 130, errors.New("отменено пользователем")
+	}
+	if err != nil {
+		if o.get("format") == "host-summary" {
+			err = errors.New("unsupported: host-summary")
+		}
+		fmt.Fprintln(diag, err)
+		if o.get("format") == "json" && (code != 4 || o.has("out")) {
+			fmt.Fprintf(out, "{\"schema_version\":1,\"exit_code\":%d}\n", code)
+		}
+	}
+	return code
+}
+
+func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc runner.Process) (int, error) {
+	get, has := o.get, o.has
+	if ctx.Err() != nil {
+		return 130, ctx.Err()
+	}
+	if get("format") == "host-summary" {
+		return 2, errors.New("unsupported: host-summary")
+	}
+	switch o.command {
+	case "plan":
+		if os.Getenv("TASKCHECK_CHILD") == "1" {
+			return 2, errors.New("policy_denied: nested plan")
+		}
+		if has("explain revise bundle design contract criteria") || has("mode") && get("mode") != "auto" {
+			return 2, errors.New("unsupported: режим или источник плана")
+		}
+	case "doctor":
+		if has("live") {
+			return 2, errors.New("unsupported: doctor --live")
+		}
+	case "config validate", "discover":
+	default:
+		return 2, fmt.Errorf("unsupported: %s", o.command)
+	}
+	c, err := config.Load(ctx, get("config"), o.command == "config validate")
+	if err != nil {
+		return 2, err
+	}
+	repo := get("repo")
+	if repo == "" {
+		repo = "."
+	}
+	if !has("pr") {
+		c, err = policy.Effective(ctx, repo, c)
+		if err != nil {
+			return 2, err
+		}
+	}
+	for _, pattern := range c.Privacy.Exclude {
+		if !policy.ValidGlob(pattern) {
+			return 2, errors.New("privacy.exclude: invalid glob")
+		}
+	}
+	pol, err := policy.Load(ctx, c.PolicyID)
+	if err != nil {
+		return 2, err
+	}
+	emit := func(schema string, v any, md string) (int, error) {
+		raw, err := json.Marshal(v)
+		if err != nil {
+			return 4, err
+		}
+		if schema != "" {
+			if err = schemas.Validate(schema, raw); err != nil {
+				return 4, err
+			}
+		}
+		if get("format") != "json" {
+			raw = []byte(strings.TrimSuffix(md, "\n"))
+		}
+		if err := ctx.Err(); err != nil {
+			return 130, err
+		}
+		if has("out") {
+			file, err := openExport(repo, get("out"), o.command == "plan" || o.command == "discover")
+			if err != nil {
+				return 4, err
+			}
+			_, err = file.Write(append(raw, '\n'))
+			if err = errors.Join(err, file.Close()); err != nil {
+				return 4, err
+			}
+			if get("format") == "json" {
+				if _, err = fmt.Fprintln(out, `{"schema_version":1,"exported":true}`); err != nil {
+					return 4, err
+				}
+			}
+		} else if _, err := out.Write(append(raw, '\n')); err != nil {
+			return 4, err
+		}
+		return 0, nil
+	}
+	switch o.command {
+	case "config validate":
+		if has("show-effective") {
+			raw, err := json.MarshalIndent(c, "", "  ")
+			if err != nil {
+				return 4, err
+			}
+			return emit("config", c, string(raw))
+		}
+		return emit("", map[string]any{"schema_version": 1, "valid": true}, "Конфигурация корректна.")
+	case "doctor":
+		d, err := app.Doctor(ctx, proc, repo, len(c.Profiles))
+		if err != nil {
+			return 4, err
+		}
+		return emit("", d, d.Markdown())
+	}
+	opt := snapshot.Options{Repo: repo, Scope: get("scope"), Base: get("base"), Head: get("head"), IncludeUntracked: has("include-untracked"), Exclude: c.Privacy.Exclude}
+	if o.command == "discover" {
+		opt.Scope = "worktree"
+		s, err := snapshot.Capture(ctx, proc, opt)
+		if err != nil {
+			return 3, err
+		}
+		d := discovery.Index(s)
+		var b strings.Builder
+		fmt.Fprintf(&b, "# Карта проекта\n\nСнимок %s\n", s.ID)
+		for _, u := range d.Units {
+			fmt.Fprintf(&b, "- %s — %s в %q\n", u.Service, u.Stack, u.Root)
+		}
+		for _, gap := range d.Gaps {
+			fmt.Fprintf(&b, "- %q\n", gap)
+		}
+		return emit("discovery", d, b.String())
+	}
+	if !has("mode") && c.Orchestration.Mode != "auto" {
+		return 2, errors.New("unsupported: orchestration.mode")
+	}
+	if err := c.CheckProfiles(get("orchestrator"), get("reviewers")); err != nil {
+		return 2, err
+	}
+	if has("max-calls") {
+		n, _ := strconv.Atoi(get("max-calls"))
+		c.Limits.MaxCalls = min(n, c.Limits.MaxCalls)
+	}
+	if has("max-parallel") {
+		n, _ := strconv.Atoi(get("max-parallel"))
+		c.Limits.Parallel = min(n, c.Limits.Parallel)
+	}
+	if has("timeout") {
+		d, _ := time.ParseDuration(get("timeout"))
+		limit, _ := time.ParseDuration(c.Limits.RunTimeout)
+		if d < limit {
+			c.Limits.RunTimeout = d.String()
+		}
+	}
+	if get("checks") == "off" {
+		c.Checks.Mode = "off"
+	}
+	if opt.Scope == "" && !has("pr") {
+		if opt.Base == "" {
+			opt.Base = c.Git.Base
+		}
+		if opt.Base == "" {
+			return 2, snapshot.ErrBase
+		}
+	}
+	req := app.Request{Config: c, Policy: pol, Sources: []source.Document{}, DiffOnly: has("diff-only"), Jira: has("jira")}
+	if has("roles") {
+		req.Roles = strings.Split(get("roles"), ",")
+	}
+	if has("only-roles") {
+		req.Only = strings.Split(get("only-roles"), ",")
+	}
+	reader := source.Reader{Stdin: in, Exclude: c.Privacy.Exclude}
+	for _, kind := range []string{"task", "spec", "context"} {
+		purpose := "target"
+		if kind == "context" {
+			purpose = "context"
+		}
+		for _, ref := range o.flags[kind] {
+			doc, err := reader.Load(ctx, fmt.Sprintf("T%d", len(req.Sources)+1), ref, purpose)
+			if errors.Is(err, source.ErrInvalid) {
+				return 2, err
+			}
+			if err != nil {
+				return 3, err
+			}
+			req.Sources = append(req.Sources, doc)
+		}
+	}
+	if !has("pr") {
+		s, err := snapshot.Capture(ctx, proc, opt)
+		if errors.Is(err, snapshot.ErrBase) {
+			return 2, err
+		}
+		if err != nil {
+			return 3, err
+		}
+		req.Snapshot = &s
+	}
+	preview := app.Plan(req)
+	return emit("plan_dry_run", preview, preview.Markdown())
+}
+
+// Open the resolved parent first. A later symlink swap cannot redirect creation.
+func openExport(repo, dest string, readOnly bool) (*os.File, error) {
+	parent, err := filepath.Abs(filepath.Dir(dest))
+	if err != nil {
+		return nil, err
+	}
+	parent, err = filepath.EvalSymlinks(parent)
+	if err != nil {
+		return nil, err
+	}
+	if readOnly {
+		root, err := filepath.Abs(repo)
+		if err != nil {
+			return nil, err
+		}
+		root, err = filepath.EvalSymlinks(root)
+		if err != nil {
+			return nil, err
+		}
+		rel, err := filepath.Rel(root, parent)
+		if err != nil || filepath.IsLocal(rel) {
+			return nil, errors.New("--out: укажите путь вне рабочей копии")
+		}
+	}
+	for part := range strings.SplitSeq(parent, "/") {
+		if strings.EqualFold(part, ".git") {
+			return nil, errors.New("--out: служебный каталог Git")
+		}
+	}
+	dir, err := os.OpenRoot(parent)
+	if err != nil {
+		return nil, err
+	}
+	defer dir.Close()
+	return dir.OpenFile(filepath.Base(dest), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+}

@@ -1,0 +1,12 @@
+version: 1
+policy_id: course-access
+rules:
+  - id: next-lesson-ownership
+    when:
+      service_ids: [learning]
+      areas_any: [authz]
+    required_roles: [security-engineer]
+    required_surfaces: [browser, http_json]
+    evidence_required: [behavior]
+    required_checks: []
+    reason: "Изменение правил доступа проверяется через интерфейс и прямое обращение к API"

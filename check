@@ -38,3 +38,11 @@ if [ -d app ]; then
 fi
 
 # --- добавь сюда проверки своего проекта (линтер, тесты) ---
+# --- TaskCheck: Go-ядро ---
+if [ -f go.mod ]; then
+  export GOFLAGS="${GOFLAGS:--mod=readonly}" GOPROXY="${GOPROXY:-off}" GOTOOLCHAIN=local
+  unformatted=$(gofmt -l $(git ls-files '*.go' 2>/dev/null; git ls-files -o --exclude-standard '*.go' 2>/dev/null) 2>/dev/null)
+  [ -z "$unformatted" ] || { echo "⛔ gofmt: $unformatted" >&2; exit 1; }
+  go vet ./...
+  go test ./...
+fi
