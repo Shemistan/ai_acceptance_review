@@ -11,7 +11,7 @@
 | M2.2 | verified_live | Замороженный реестр orders, четыре проекции | `make test-backend test-discovery` | В OCI обнаружена подмена ID, неполный реестр оставляет пробел | Подключить настоящий исполнитель service probe |
 | M2.3 | blocked | Два экрана, действие, геометрия и PNG | `make test-web test-browser-live` | Коды 10/0/20 на replay. Chrome не стартовал, OCI-браузера нет | Подготовить браузер и эталоны в согласованной среде |
 | M2.4 | verified_live | Learning, один снимок, независимый API, изоляция, Auto | `make test-fullstack test-routing` | Docker подтвердил серверную часть с двумя пользователями. UI остался непроверенным | Повторить с браузером |
-| M2.5 | blocked | Обе обёртки, доставка, изоляция, смена оркестратора | `make test-plugins test-host-contracts test-live` | Контракты и двойники прошли. Локально сверена справка CLI | Проверить фактический транспорт и оба хоста |
+| M2.5 | blocked | Обе обёртки, доставка, изоляция, смена оркестратора | `make test-plugins test-host-contracts test-live test-live-review` | Контракты и двойники прошли. Сверена справка CLI, полный review собран и пропущен без допуска | Проверить фактический транспорт и оба хоста |
 | M2.6 | verified_offline | Варианты 0 и A–D | `make test-eval` | 200 основных оценок и 40 дополнительных, [метрики](evaluation.md) сверены | Замерить реальные расходы и качество после разрешения |
 | M3 | verified_offline | 16 ролей, специализации, пять режимов, квоты, resume, внешний адаптер | `go test ./...`, `go test -race ./...` | T06, T16–T20 и T86 прошли, подтверждённые вызовы не повторились | Проверить с рабочей локальной моделью |
 | M4 | blocked | Источники, несколько репозиториев, расширения исполнителей | `go test ./...`, `go test -tags sandbox -count=1 -v ./internal/checks/m4 -run Live` | T22 частично, T56 и T87 в OCI. Остальные источники на двойниках | Проверить живые источники, события и экспорт дизайна |
@@ -24,7 +24,7 @@
 
 Живые результаты Claude от 2026-12-23 относятся к исполнителям. OCI прошёл T24. В Docker `make test-backend` прошёл T21, T34, T35, T37, T45, T49, T50, T57, T67, T69, T78. `make test-fullstack` прошёл T73–T75 для сервера и API. Модель в предметных наборах подменена. Проверка формы, перезагрузки и изображения в браузере остаётся открытой. В M6 эти живые прогоны не повторялись.
 
-- T15 и T43 Live — `blocked`. Нет разрешения на обращения к провайдерам. Версии и флаги приведены в [таблице совместимости](cli-compatibility.md). После допуска повторить для обоих CLI и [чистых профилей хостов](hosts.md).
+- T15 и T43 Live — `blocked`. Для APP-312 добавлен `TestT15_T43_LiveReview` с проверкой отчёта v1, кода вердикта, успешного задания профиля `solo` и лимита 12 вызовов. Сети и входа в CLI нет. После допуска повторить для [обоих CLI](cli-compatibility.md) и проверить [чистые профили хостов](hosts.md) и состав исходящих запросов.
 - T70–T72 — `blocked`. В песочнице Chrome закрыл канал CDP при запуске. Диагностика вне неё — `make test-browser-live`, связка со стендом — `TASKCHECK_ALLOW_HOST_BROWSER=1 make test-web`. Для зачёта нужен OCI-браузер. Подготовка JS/TS, воспроизводимое окружение браузера и эталоны для всех архитектур не подтверждены.
 - T61 проверяет опровержение на записанном ответе и границу вердикта при проверенном AST-импорте. Правило и выбор активного файла поставляет тест. Универсальный исполнитель статических политик этим не подтверждён. В T80 проба изоляции и очистки использует двойник. Рабочий `service probe` сообщает об отсутствии OCI-исполнителя.
 
@@ -37,6 +37,12 @@
 Пробелы комплекта §18.1 — нет отдельного `runners/web` с зафиксированным стеком JS/TS, готовых пар утверждённых PNG и отдельного манифеста дизайна. Кадры и манифест в тестах создаются синтетически. Проверки Auto и неизвестного стека есть в коде, отдельные файлы эталонных решений и отчёта о пропусках не поставляются. Зонд контекста в [testdata/providers](../testdata/providers/) использует локальный процесс. Проверки реального облачного транспорта нет.
 
 Для полной приёмки нужны оставшиеся проверки M2, полная серия без исключений и запуск на целевых ОС. GitHub Actions не запускался. Матрица CI охватывает Ubuntu amd64 и macOS arm64. Для Linux arm64 нужен отдельный нативный повтор [команд CI](ci.md), включая T32. Push в origin — `blocked` по условиям задачи, запись Git и сеть исключены.
+
+## Проверка T15/T43 Live · 23 декабря 2026
+
+Офлайн на Go 1.27.5 прошли `make fmt-check`, `go vet ./...`, `go vet -tags live ./cmd/taskcheck`, `config validate` для обоих адаптеров и сверка матрицы. Команды `go test -skip "$skip" ./...` и `go test -race -skip "$skip" ./...` прошли с фильтром M6 ниже из-за запрета записи в Git.
+
+Без `TASKCHECK_LIVE` команда `go test -tags live -v -run TestT15_T43_LiveReview ./cmd/taskcheck` показала SKIP до подготовки репозитория. Цель `make test-live-review` вернула 2, с `ALLOW_SKIP=1` вернула 0. Команды для живого повтора приведены в матрице.
 
 ## Проверка M6 · 23 декабря 2026
 
@@ -181,7 +187,7 @@ export GOFLAGS='-mod=readonly -skip=^(TestE2E_.*|TestT02_.*|TestLocalDiscovery|T
 
 ## Матрица §17
 
-В таблице указаны пакеты относительно корня модуля. Проверка соответствия — `go test -count=1 ./internal/delivery -run TestAcceptanceMatrix`. Первая команда повторяет офлайн-часть. Вторая, если есть, запускает профильную проверку. Для T15 и T43 она выполняет только диагностику после отдельного разрешения. Полная процедура описана в [совместимости CLI](cli-compatibility.md) и [инструкции для хостов](hosts.md).
+В таблице указаны пакеты относительно корня модуля. Проверка соответствия — `go test -count=1 ./internal/delivery -run TestAcceptanceMatrix`. Первая команда повторяет офлайн-часть. Остальные команды запускают профильные проверки. Для T15 и T43 после отдельного разрешения доступны диагностика и полный `review` APP-312 с одним провайдером. Полная процедура описана в [совместимости CLI](cli-compatibility.md) и [инструкции для хостов](hosts.md).
 
 Статус относится к проверенному сценарию с оговорками выше. Для T22 живые данные относятся только к PostgreSQL и производительности, для T73–T75 к серверу и API. Строки со статусом blocked имеют офлайн-покрытие. Тесты с тегами перечислены для трассировки. Само присутствие имени не означает успешного запуска. Дополнительные наборы повторяются отдельно в подготовленной среде через `go test -tags sandbox -count=1 -v ./internal/checks -run Live`, `go test -tags sandbox -timeout 30m -count=1 -v ./internal/eval -run TestT53_T78_Sandbox` и `TASKCHECK_ALLOW_HOST_BROWSER=1 go test -tags 'sandbox browser' -count=1 -v ./internal/checks -run LiveBrowser`. Для реестра всех отчётов APP-312 выполните `make demo`.
 
@@ -201,7 +207,7 @@ export GOFLAGS='-mod=readonly -skip=^(TestE2E_.*|TestT02_.*|TestLocalDiscovery|T
 | T12 | M2 | `internal/providers.TestT12_CLIResults` | verified_offline | `go test -count=1 ./... -run T12_` |
 | T13 | M2 | `cmd/taskcheck.TestT13_ProfileAdmission`<br>`internal/providers.TestT13_BillingIsolation` | verified_offline | `go test -count=1 ./... -run T13_` |
 | T14 | M2 | `internal/app.TestT14_Adjudication` | verified_offline | `go test -count=1 ./... -run T14_` |
-| T15 | M2 | `cmd/taskcheck.TestT15_RecursiveLaunch`<br>`internal/hostplugin.TestT15_HostLaunch`<br>`internal/hostplugin.TestT15_PluginMetadata`<br>`internal/hostplugin.TestT15_Plugins` | blocked | `go test -count=1 ./... -run T15_`<br>`TASKCHECK_LIVE=1 TASKCHECK_PROFILE=solo make test-live` |
+| T15 | M2 | `cmd/taskcheck.TestT15_RecursiveLaunch`<br>`cmd/taskcheck.TestT15_T43_LiveReview`<br>`internal/hostplugin.TestT15_HostLaunch`<br>`internal/hostplugin.TestT15_PluginMetadata`<br>`internal/hostplugin.TestT15_Plugins` | blocked | `go test -count=1 ./... -run T15_`<br>`TASKCHECK_LIVE=1 TASKCHECK_PROFILE=solo make test-live`<br>`TASKCHECK_LIVE=1 make test-live-review` |
 | T16 | M3 | `cmd/taskcheck.TestT16_ManualBeforePlanning`<br>`internal/routing.TestT16_ProfileModes` | verified_offline | `go test -count=1 ./... -run T16_` |
 | T17 | M3 | `cmd/taskcheck.TestT17_UnknownBeforeProbe`<br>`internal/store.TestT17_CostReservation` | verified_offline | `go test -count=1 ./... -run T17_` |
 | T18 | M3 | `cmd/taskcheck.TestT18_ResumePlanning`<br>`cmd/taskcheck.TestT18_ResumeUnknown`<br>`cmd/taskcheck.TestT18_SharedBudget`<br>`internal/runner.TestT18_ProcessGroup` | verified_offline | `go test -count=1 ./... -run T18_` |
@@ -229,7 +235,7 @@ export GOFLAGS='-mod=readonly -skip=^(TestE2E_.*|TestT02_.*|TestLocalDiscovery|T
 | T40 | M5 | `internal/recheck.TestT40_NewRoute` | verified_offline | `go test -count=1 ./... -run T40_` |
 | T41 | M2 | `internal/checks.TestT36_T41_KnownDefect`<br>`internal/checks.TestT41_StubCannotInheritControl`<br>`internal/demo.TestT21_T34_T36_T41_T42_T50_T55_T59_T67_Contacts`<br>`internal/demo.TestT36_T41_TestChanges` | verified_offline | `go test -count=1 ./... -run T41_` |
 | T42 | M2 | `cmd/taskcheck.TestT42_ReplayRepeatedRead`<br>`internal/checks.TestT42_T50_RepeatedIndependentSurfaces`<br>`internal/demo.TestT21_T34_T36_T41_T42_T50_T55_T59_T67_Contacts` | verified_offline | `go test -count=1 ./... -run T42_` |
-| T43 | M2 | `internal/providers.TestT43_CodexContext` | blocked | `go test -count=1 ./... -run T43_`<br>`TASKCHECK_LIVE=1 TASKCHECK_PROFILE=solo make test-live` |
+| T43 | M2 | `cmd/taskcheck.TestT15_T43_LiveReview`<br>`internal/providers.TestT43_CodexContext` | blocked | `go test -count=1 ./... -run T43_`<br>`TASKCHECK_LIVE=1 TASKCHECK_PROFILE=solo make test-live`<br>`TASKCHECK_LIVE=1 TASKCHECK_LIVE_ADAPTER=codex-cli make test-live-review` |
 | T44 | M2 | `cmd/taskcheck.TestT44_HostPrivacy`<br>`internal/hostplugin.TestT44_HostPrivacy` | verified_offline | `go test -count=1 ./... -run T44_` |
 | T45 | M2 | `cmd/taskcheck.TestT45_ReplayMembers`<br>`cmd/taskcheck.TestT45_SandboxBackendMembers`<br>`internal/checks.TestT21_T45_T57_T69_T73_T74_Live`<br>`internal/checks.TestT45_AlternateDirectory`<br>`internal/demo.TestT45_Members` | verified_live | `go test -count=1 ./... -run T45_`<br>`make test-backend` |
 | T46 | M4 | `cmd/taskcheck.TestT46_TrialRevision`<br>`internal/source/ci.TestT46_Formats`<br>`internal/source/ci.TestT46_Provenance`<br>`internal/source/ci.TestT46_TrialMerge` | verified_offline | `go test -count=1 ./... -run T46_` |

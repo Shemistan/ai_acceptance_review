@@ -1,5 +1,5 @@
 OFFLINE := test-contracts test-e2e demo examples test-routing test-plugins test-discovery test-host-contracts test-eval
-TAGGED := test-backend test-web test-fullstack test-oci-live test-browser-live
+TAGGED := test-backend test-web test-fullstack test-oci-live test-browser-live test-live-review
 VERSION := 0.1.0
 BUILD_FLAGS := -trimpath -buildvcs=false -ldflags '-s -w -buildid= -X main.version=$(VERSION)'
 PLATFORMS := darwin-arm64 linux-amd64 linux-arm64
@@ -52,6 +52,8 @@ test-sandbox:
 		$(MAKE) $$suite || status=1; \
 	done; exit $$status
 
+$(TAGGED): tags = sandbox browser
+$(TAGGED): timeout = 60m
 test-backend: suite=Backend
 test-web: suite=Web
 test-fullstack: suite=Fullstack
@@ -59,10 +61,13 @@ test-backend test-web test-fullstack: args = ./cmd/taskcheck -run '^TestT.*_Sand
 test-oci-live: args = ./internal/sandbox/... -run Live
 test-browser-live: export TASKCHECK_ALLOW_HOST_BROWSER = 1
 test-browser-live: args = ./internal/browser -run '^TestT70_HostChrome$$'
+test-live-review: tags = live
+test-live-review: timeout = 30m
+test-live-review: args = ./cmd/taskcheck -run '^TestT15_T43_LiveReview$$'
 
 $(TAGGED):
 	@mkdir -p tmp; log=$$(mktemp tmp/test-log.XXXXXX) || exit 1; trap 'rm -f "$$log"' EXIT; \
-	go test -tags 'sandbox browser' -count=1 -timeout 60m -v $(args) >"$$log" 2>&1 || { cat "$$log"; exit 1; }; \
+	go test -tags '$(tags)' -count=1 -timeout $(timeout) -v $(args) >"$$log" 2>&1 || { cat "$$log"; exit 1; }; \
 	cat "$$log"; \
 	grep -q '^=== RUN' "$$log" || exit 1; \
 	if grep -q '^[[:space:]]*--- SKIP:' "$$log" && test "$(ALLOW_SKIP)" != 1; then exit 1; fi
