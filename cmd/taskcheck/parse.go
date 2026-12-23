@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"regexp"
 	"slices"
 	"strconv"
@@ -30,6 +31,8 @@ var commands = map[string]string{
 }
 
 type options struct {
+	diag    io.Writer
+	parent  string
 	command string
 	flags   map[string][]string
 	args    []string

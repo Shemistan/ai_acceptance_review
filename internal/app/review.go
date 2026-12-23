@@ -10,7 +10,6 @@ import (
 
 	"github.com/Shemistan/taskcheck/internal/domain"
 	"github.com/Shemistan/taskcheck/internal/findings"
-	"github.com/Shemistan/taskcheck/internal/policy"
 	"github.com/Shemistan/taskcheck/internal/runner"
 	"github.com/Shemistan/taskcheck/internal/snapshot"
 	"github.com/Shemistan/taskcheck/internal/verdict"
@@ -71,14 +70,13 @@ func reviewPacket(p domain.Plan, a domain.Assignment, s snapshot.Snapshot) (Revi
 		changed[c.Path] = true
 	}
 	for _, f := range s.Files {
+		if f.Omitted == "policy_denied" {
+			gaps = append(gaps, f.Path+": policy_denied")
+		}
 		if f.Omitted != "" || f.Binary || len(f.Data) == 0 {
 			continue
 		}
 		v := file{path: f.Path, body: string(f.Data)}
-		if policy.Sensitive(v.body) {
-			gaps = append(gaps, f.Path+": policy_denied")
-			continue
-		}
 		if changed[f.Path] {
 			v.rank++
 		}
@@ -113,6 +111,7 @@ func reviewPacket(p domain.Plan, a domain.Assignment, s snapshot.Snapshot) (Revi
 
 func (e Engine) Review(ctx context.Context, saved Saved, s snapshot.Snapshot) (domain.Report, error) {
 	dbctx := context.WithoutCancel(ctx)
+	s = modelSnapshot(s, e.Config.Privacy.Exclude)
 	p := saved.Plan
 	q := runner.Queue{Parallel: p.Limits.Parallel, ProfileLimits: map[string]int{}}
 	for id, v := range e.Config.Profiles {
@@ -125,6 +124,7 @@ func (e Engine) Review(ctx context.Context, saved Saved, s snapshot.Snapshot) (d
 		fatal  error
 	}
 	worklist := make([]work, len(p.Assignments))
+	workPackets := map[string]ReviewPacket{}
 	// The immutable plan is a prerequisite of every first-round job.
 	planID := "plan-" + p.ID
 	tasks := []runner.Task{{ID: planID, Run: func(context.Context) error {
@@ -136,7 +136,11 @@ func (e Engine) Review(ctx context.Context, saved Saved, s snapshot.Snapshot) (d
 	limitations := append(slices.Clone(p.Discovery.Gaps), "Только статический разбор. Сборка и исполнение проверок недоступны.")
 	for i, a := range p.Assignments {
 		w := &worklist[i]
-		packet, omitted := reviewPacket(p, a, s)
+		bounded := p
+		if size := e.Config.Profiles[a.Profile].ContextBytes; size > 0 {
+			bounded.Limits.InputBytes = min(size, p.Limits.InputBytes)
+		}
+		packet, omitted := reviewPacket(bounded, a, s)
 		limitations = append(limitations, omitted...)
 		if len(omitted) > 0 {
 			p.Gaps = append(p.Gaps, domain.Missing("input", a.Role, "input_limit", "Пропущены фрагменты", "Уточнить область проверки"))
@@ -145,6 +149,7 @@ func (e Engine) Review(ctx context.Context, saved Saved, s snapshot.Snapshot) (d
 		if err := e.Ledger.Job(dbctx, e.Run, e.Budget, job); err != nil {
 			return domain.Report{}, err
 		}
+		workPackets[job.ID] = packet
 		w.call = call{job: job, payload: packet, instructions: roles.Catalog[a.Role] + "\n" + prompts.Review, schema: "review_result", dst: &w.result, validate: func() error { return w.result.Check(packet) }}
 		tasks = append(tasks, runner.Task{ID: job.ID, DependsOn: job.Depends, Profile: a.Profile, Timeout: timeout, Run: func(child context.Context) error {
 			reason, err := e.dispatch(child, &w.call)
@@ -192,6 +197,10 @@ func (e Engine) Review(ctx context.Context, saved Saved, s snapshot.Snapshot) (d
 	}
 	if errors.Is(ctx.Err(), context.Canceled) {
 		return domain.Report{}, ctx.Err()
+	}
+	fs = findings.Merge(fs)
+	if err = e.adjudicate(ctx, p, fs, workPackets, &jobs, &limitations); err != nil {
+		return domain.Report{}, err
 	}
 	if ctx.Err() != nil {
 		p.Gaps = append(p.Gaps, domain.Missing("run", e.Run, "timeout", "Истёк срок запуска", "Повторить с достаточным лимитом времени"))

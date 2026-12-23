@@ -1,8 +1,8 @@
 M1_TARGETS := test-contracts test-e2e demo
 M2_TARGETS := test-plugins test-discovery test-routing test-host-contracts test-eval \
-              test-backend test-web test-fullstack test-sandbox test-live
+              test-backend test-web test-fullstack test-sandbox
 
-.PHONY: build test race vet fmt-check check $(M1_TARGETS) $(M2_TARGETS)
+.PHONY: test-live build test race vet fmt-check check $(M1_TARGETS) $(M2_TARGETS)
 
 build:
 	go build -o tmp/taskcheck ./cmd/taskcheck
@@ -34,3 +34,7 @@ demo:
 $(M2_TARGETS):
 	@echo "unsupported: появится в M2" >&2
 	@exit 2
+
+test-live:
+	@if [ "$$TASKCHECK_LIVE" != 1 ]; then echo "skipped: set TASKCHECK_LIVE=1" >&2; exit 2; fi
+	go run ./cmd/taskcheck doctor --live "$${TASKCHECK_PROFILE:-solo}"

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:adjudication",
+  "type": "object",
+  "properties": {
+    "finding_id": {"type": "string", "maxLength": 128},
+    "job_id": {"type": "string", "maxLength": 128},
+    "decision": {"type": "string", "enum": ["refuted", "unresolved"]},
+    "supporting_evidence": {"type": "array", "items": {"type": "string", "maxLength": 128}, "uniqueItems": true, "maxItems": 64},
+    "counter_evidence": {"type": "array", "items": {"type": "string", "maxLength": 128}, "uniqueItems": true, "maxItems": 64},
+    "reason": {"type": "string", "minLength": 1, "maxLength": 4096},
+    "remaining_question": {"type": "string", "maxLength": 4096}
+  },
+  "required": ["finding_id", "job_id", "decision", "supporting_evidence", "counter_evidence", "reason", "remaining_question"],
+  "additionalProperties": false
+}

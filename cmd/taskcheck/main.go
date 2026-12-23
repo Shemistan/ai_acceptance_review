@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -33,6 +34,13 @@ func main() {
 
 func run(ctx context.Context, args []string, in io.Reader, out, diag io.Writer, proc runner.Process) int {
 	o, err := parse(args)
+	o.diag = diag
+	// Parsing may fail before the format flag, or on duplicate flags.
+	for i, arg := range args {
+		if arg == "--format=host-summary" || arg == "--format" && i+1 < len(args) && args[i+1] == "host-summary" {
+			o.flags["format"] = []string{"host-summary"}
+		}
+	}
 	code := 2
 	if err == nil {
 		code, err = execute(ctx, o, in, out, proc)
@@ -44,6 +52,9 @@ func run(ctx context.Context, args []string, in io.Reader, out, diag io.Writer, 
 		if o.get("format") == "host-summary" {
 			err = errors.New("TaskCheck: ошибка операции")
 			fmt.Fprintf(out, "{\"exit_code\":%d}\n", code)
+		}
+		if policy.Sensitive(err.Error()) {
+			err = errors.New("policy_denied")
 		}
 		fmt.Fprintln(diag, err)
 		if o.get("format") == "json" {
@@ -58,32 +69,34 @@ func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc r
 	if ctx.Err() != nil {
 		return 130, ctx.Err()
 	}
-	if os.Getenv("TASKCHECK_CHILD") == "1" && (o.command == "review" || o.command == "plan" || o.command == "requirements approve" || o.command == "recheck") {
+	if os.Getenv("TASKCHECK_CHILD") == "1" && (o.command == "review" || o.command == "plan" || o.command == "requirements approve" || o.command == "recheck" || o.has("live")) {
 		return 2, errors.New("policy_denied: nested command")
+	}
+	host := get("format") == "host-summary"
+	if host && (has("config out") || !slices.Contains([]string{"review", "status", "report", "cancel", "plan", "recheck"}, o.command) || o.command == "plan" && !has("explain revise")) {
+		return 2, errors.New("policy_denied")
+	}
+	if policy.Sensitive(get("request-id")) {
+		return 2, errors.New("policy_denied")
 	}
 	if o.command == "report" && (get("format") == "fix-prompt" || get("format") == "html") {
 		return 2, errors.New("unsupported: report format")
 	}
-	if o.command == "status" || o.command == "report" || o.command == "cancel" || o.command == "requirements approve" || has("plan revise") {
+	if o.command == "recheck" || o.command == "status" || o.command == "report" || o.command == "cancel" || o.command == "requirements approve" || has("plan revise") {
 		return stored(ctx, o, in, out, proc)
 	}
-	if get("format") == "host-summary" && !has("demo") {
-		return 2, errors.New("unsupported: host-summary")
-	}
+	working := o.command == "review" || has("explain")
 	switch o.command {
 	case "plan", "review":
-		if (o.command == "review" || has("explain")) && !has("demo") {
-			return 2, errors.New("unsupported: M1 доступен только с --demo FILE")
-		}
-		if has("demo") && has("pr jira") {
+		if working && has("pr jira") {
 			return 2, errors.New("unsupported: remote sources")
 		}
 		if has("bundle design contract criteria") || has("mode") && get("mode") != "auto" {
 			return 2, errors.New("unsupported: режим или источник плана")
 		}
 	case "doctor":
-		if has("live") {
-			return 2, errors.New("unsupported: doctor --live")
+		if has("live") && os.Getenv("TASKCHECK_LIVE") != "1" {
+			return 2, errors.New("unsupported: live skipped, set TASKCHECK_LIVE=1")
 		}
 	case "config validate", "discover":
 	default:
@@ -101,6 +114,25 @@ func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc r
 		c, err = policy.Effective(ctx, repo, c)
 		if err != nil {
 			return 2, err
+		}
+	}
+	if host && c.Privacy.HostOutput == "deny" {
+		return 2, errors.New("policy_denied")
+	}
+	if working && len(c.Profiles) == 0 {
+		return 2, errors.New("unsupported: configure an Auto profile")
+	}
+	if working && !has("demo") || has("live") {
+		if c.Privacy.Models == "local_only" || c.Privacy.Network == "offline" {
+			return 2, errors.New("policy_denied: cloud profiles disabled")
+		}
+		path := get("config")
+		if path == "" {
+			path = filepath.Join(config.Dir(), "config.yaml")
+		}
+		path, err = filepath.Abs(path)
+		if err != nil || !runner.Outside(repo, path) {
+			return 2, errors.New("policy_denied: untrusted config")
 		}
 	}
 	for _, pattern := range c.Privacy.Exclude {
@@ -159,6 +191,9 @@ func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc r
 		}
 		return emit("", map[string]any{"schema_version": 1, "valid": true}, "Конфигурация корректна.")
 	case "doctor":
+		if has("live") {
+			return live(ctx, c, repo, get("live"), proc, emit)
+		}
 		d, err := app.Doctor(ctx, proc, repo, len(c.Profiles))
 		if err != nil {
 			return 4, err
@@ -240,7 +275,7 @@ func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc r
 		}
 		for _, ref := range o.flags[kind] {
 			doc, err := reader.Load(ctx, fmt.Sprintf("T%d", len(req.Sources)+1), ref, purpose)
-			if has("demo") && errors.Is(err, os.ErrNotExist) {
+			if working && errors.Is(err, os.ErrNotExist) {
 				// An approved copy can outlive removal of the candidate file.
 				doc = source.Document{ID: fmt.Sprintf("T%d", len(req.Sources)+1), Purpose: purpose}
 				err = nil
@@ -255,6 +290,9 @@ func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc r
 			req.Sources = append(req.Sources, doc)
 		}
 	}
+	if working {
+		return startReview(ctx, o, in, out, proc, req, opt, settingsHash, refs)
+	}
 	if !has("pr") {
 		s, err := snapshot.Capture(ctx, proc, opt)
 		if errors.Is(err, snapshot.ErrBase) {
@@ -264,9 +302,6 @@ func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc r
 			return 3, err
 		}
 		req.Snapshot = &s
-	}
-	if has("demo") {
-		return startDemo(ctx, o, in, out, proc, req, opt, settingsHash, refs)
 	}
 	preview := app.Plan(req)
 	return emit("plan_dry_run", preview, preview.Markdown())

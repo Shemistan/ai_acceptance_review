@@ -83,10 +83,13 @@ func (e Engine) dispatch(ctx context.Context, c *call) (string, error) {
 	if err = schemas.Validate("invocation", packet); err != nil {
 		return "", err
 	}
+	if policy.SensitiveJSON(packet) {
+		return "policy_denied", nil
+	}
 	if len(packet) > e.Config.Limits.InputBytes {
 		return "input_limit", nil
 	}
-	if !routing.Compatible(ctx, e.Config, e.Provider, j.Profile) {
+	if !e.Config.Profiles[j.Profile].Allows(j.Purpose, len(packet)) || !routing.Compatible(ctx, e.Config, e.Provider, j.Profile) {
 		return "incompatible", nil
 	}
 	if ctx.Err() != nil {
@@ -102,13 +105,23 @@ func (e Engine) dispatch(ctx context.Context, c *call) (string, error) {
 		return "", err
 	}
 	completion, err := e.Provider.Run(ctx, req)
+	if errors.Is(ctx.Err(), context.Canceled) {
+		return "cancelled", nil
+	}
 	if ctx.Err() != nil {
 		return "timeout", nil
+	}
+	if errors.Is(err, providers.ErrInvalid) || errors.Is(err, providers.ErrIncompatible) || errors.Is(err, providers.ErrAuth) {
+		return err.Error(), nil
 	}
 	if err != nil {
 		return "unavailable", nil
 	}
-	if len(completion.Result) > e.Config.Limits.OutputBytes || schemas.Decode(completion.Result, c.dst) != nil || schemas.Validate(c.schema, completion.Result) != nil {
+	j.Tokens, j.EstimatedCost = completion.Tokens, completion.EstimatedCost
+	if completion.Model != "" && !policy.Sensitive(completion.Model) {
+		j.Model = completion.Model
+	}
+	if len(completion.Result) > e.Config.Limits.OutputBytes || policy.SensitiveJSON(completion.Result) || schemas.Decode(completion.Result, c.dst) != nil || schemas.Validate(c.schema, completion.Result) != nil {
 		return "invalid_output: " + c.schema, nil
 	}
 	if c.validate != nil {
@@ -141,12 +154,21 @@ func (e Engine) service(ctx context.Context, c *call) (string, error) {
 		if c.job.Usage == 0 {
 			c.job.Status = "skipped"
 		}
+		if errors.Is(child.Err(), context.Canceled) {
+			c.job.Status = "cancelled"
+		}
 		if errors.Is(child.Err(), context.DeadlineExceeded) {
 			c.job.Status = "timed_out"
 		}
 		c.job.Error = reason
 	}
-	return reason, e.Ledger.Job(dbctx, e.Run, e.Budget, c.job)
+	if err = e.Ledger.Job(dbctx, e.Run, e.Budget, c.job); err != nil {
+		return "", err
+	}
+	if errors.Is(ctx.Err(), context.Canceled) {
+		return "", ctx.Err()
+	}
+	return reason, nil
 }
 
 func (e Engine) extract(ctx context.Context, p *domain.Plan, docs []source.Document) error {
@@ -227,7 +249,10 @@ func (e Engine) extract(ctx context.Context, p *domain.Plan, docs []source.Docum
 	return nil
 }
 func (e Engine) Build(ctx context.Context, req Request, b Binding) (Saved, error) {
-	p := domain.Plan{ID: e.PlanID, Version: 1, Revision: 1, Budget: e.Budget, Mode: "auto", Simulation: true, ReviewType: "acceptance", Snapshot: req.Snapshot.ID, Subjects: []snapshot.Snapshot{*req.Snapshot}, Sources: req.Sources, Limits: req.Config.Limits}
+	_, simulation := e.Provider.(*providers.Fake)
+	clean := modelSnapshot(*req.Snapshot, e.Config.Privacy.Exclude)
+	req.Snapshot = &clean
+	p := domain.Plan{ID: e.PlanID, Version: 1, Revision: 1, Budget: e.Budget, Mode: "auto", Simulation: simulation, ReviewType: "acceptance", Snapshot: req.Snapshot.ID, Subjects: []snapshot.Snapshot{*req.Snapshot}, Sources: req.Sources, Limits: req.Config.Limits}
 	if req.DiffOnly {
 		p.ReviewType = "code_review"
 	}

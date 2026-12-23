@@ -1,0 +1,81 @@
+package main
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"slices"
+	"time"
+
+	"github.com/Shemistan/taskcheck/internal/config"
+	"github.com/Shemistan/taskcheck/internal/providers"
+	"github.com/Shemistan/taskcheck/internal/providers/claudecode"
+	"github.com/Shemistan/taskcheck/internal/providers/codex"
+	"github.com/Shemistan/taskcheck/internal/routing"
+	"github.com/Shemistan/taskcheck/internal/runner"
+)
+
+func models(c config.Config, repo string, proc runner.Process) *providers.CLI {
+	executor, _ := proc.(runner.Executor)
+	return &providers.CLI{Config: c, Project: repo, Executor: executor, Drivers: map[string]providers.Driver{
+		"claude-code": claudecode.Adapter{}, "codex-cli": codex.Adapter{},
+	}}
+}
+
+func preflight(ctx context.Context, c config.Config, p providers.Provider, diffOnly bool) (int, error) {
+	o := c.Orchestration
+	service := []struct{ purpose, id string }{{"plan", o.Orchestrator}, {"extract", o.Extractor}, {"audit", o.Auditor}}
+	for _, job := range service {
+		if diffOnly && job.purpose != "plan" {
+			continue
+		}
+		id := cmp.Or(job.id, o.Orchestrator)
+		if !c.Profiles[id].Allows(job.purpose, 0) {
+			return 2, providers.ErrIncompatible
+		}
+		if !slices.Contains(c.Privacy.AllowedProfiles, id) {
+			return 2, errors.New("policy_denied: profile")
+		}
+		caps, err := p.Probe(ctx, c.Profiles[id])
+		if err != nil {
+			if errors.Is(err, providers.ErrUnsupported) || errors.Is(err, providers.ErrIncompatible) {
+				return 2, err
+			}
+			return 3, errors.New("unavailable: CLI or isolated login")
+		}
+		if !caps.Text || !caps.Structured || !caps.Local && (c.Privacy.Models == "local_only" || c.Privacy.Network == "offline") {
+			return 2, providers.ErrIncompatible
+		}
+	}
+	if len(routing.Pool(ctx, c, p)) == 0 {
+		return 2, errors.New("incompatible: no permitted reviewer")
+	}
+	return 0, nil
+}
+
+func live(ctx context.Context, c config.Config, repo, id string, proc runner.Process, emit func(string, any, string) (int, error)) (int, error) {
+	if os.Getenv("TASKCHECK_LIVE") != "1" {
+		return 2, errors.New("unsupported: live skipped, set TASKCHECK_LIVE=1")
+	}
+	if !slices.Contains(c.Privacy.AllowedProfiles, id) || c.Limits.CostPolicy != "observe" {
+		return 2, errors.New("policy_denied: live profile")
+	}
+	timeout, _ := time.ParseDuration(c.Limits.JobTimeout)
+	runTimeout, _ := time.ParseDuration(c.Limits.RunTimeout)
+	work, cancel := context.WithTimeout(ctx, min(timeout, runTimeout))
+	defer cancel()
+	client := models(c, repo, proc)
+	p := c.Profiles[id]
+	if _, err := client.Probe(work, p); err != nil {
+		return 3, fmt.Errorf("live: %w", err)
+	}
+	req := providers.Invocation{Job: "doctor", Profile: id, Purpose: "review", Role: "senior-developer", Instructions: "Synthetic compatibility check. Return schema_version 1, empty candidates and limitations.", Data: json.RawMessage(`{"files":{}}`)}
+	if _, err := client.Run(work, req); err != nil {
+		return 3, err
+	}
+	version := client.Version(work, p)
+	return emit("", map[string]any{"profile_id": id, "version": version, "auth": p.Auth, "isolation": "isolated-text-v1", "evaluation": true, "simulation": false, "execution": "none"}, fmt.Sprintf("evaluation=true · %s · %s · %s · isolated-text-v1", id, version, p.Auth))
+}

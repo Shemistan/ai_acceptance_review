@@ -13,13 +13,13 @@ import (
 )
 
 type Summary struct {
+	Simulation bool   `json:"simulation"`
+	Evaluation bool   `json:"evaluation"`
 	Request    string `json:"request_id"`
 	Run        string `json:"run_id,omitempty"`
 	Plan       string `json:"plan_id,omitempty"`
 	State      string `json:"state"`
 	Type       string `json:"review_type"`
-	Simulation bool   `json:"simulation"`
-	Evaluation bool   `json:"evaluation"`
 	Execution  string `json:"execution"`
 	Verdict    string `json:"verdict"`
 	Complete   bool   `json:"complete"`
@@ -29,6 +29,19 @@ type Summary struct {
 	Gaps       int    `json:"gap_count"`
 	Exit       int    `json:"exit_code"`
 	Open       string `json:"open,omitempty"`
+}
+
+// Put the affirmative test marker before any other field, including a
+// negative simulation marker on live evaluations.
+func (v Summary) MarshalJSON() ([]byte, error) {
+	type fields Summary
+	if v.Evaluation && !v.Simulation {
+		return json.Marshal(struct {
+			Evaluation bool `json:"evaluation"`
+			fields
+		}{true, fields(v)})
+	}
+	return json.Marshal(fields(v))
 }
 
 func Host(r domain.Report) Summary {
@@ -124,7 +137,7 @@ func Markdown(raw domain.Report) string {
 	r := Normalize(raw)
 	var b strings.Builder
 	fmt.Fprintf(&b, "# %s · %s · %s\n\n", r.Verdict, header(r.Plan), r.Execution)
-	fmt.Fprintf(&b, "Код %d · complete=%t · freshness=%s · stale=%t · запуск %s\n\n", r.Exit, r.Complete, r.Freshness, r.Stale, r.RunID)
+	fmt.Fprintf(&b, "Код %d · original_exit=%d · complete=%t · freshness=%s · stale=%t · запуск %s\n\n", r.Exit, r.Original, r.Complete, r.Freshness, r.Stale, r.RunID)
 	if r.Simulation || r.Evaluation {
 		fmt.Fprintln(&b, "Использовать для слияния нельзя.")
 	}
@@ -152,6 +165,9 @@ func Markdown(raw domain.Report) string {
 		}
 		fmt.Fprintf(&b, "- %s · %s · %s · %s · %s · %s:%d · %s\n", f.ID, f.Status, f.Severity, f.Origin, safe(f.Title), safe(f.Location.Path), f.Location.Line, strings.Join(f.Basis, ", "))
 		fmt.Fprintf(&b, "  - Ожидалось %s. Наблюдение %s. Шаги — %s. %s\n", safe(f.Expected), safe(f.Actual), safe(strings.Join(f.Reproduce, " → ")), safe(f.Suggestion))
+		for _, a := range f.Adjudications {
+			fmt.Fprintf(&b, "  - %s · %s · %s %s\n", safe(a.Job), a.Decision, safe(a.Reason), safe(a.Question))
+		}
 	}
 	fmt.Fprintf(&b, "\n## Задания и расходы\n\n%s — %s. Вызовов %d/%d, проверок исполнено %d. Цена неизвестна.\n", r.Started.UTC(), r.Finished.UTC(), r.Usage.Calls, r.Usage.Max, r.Usage.Checks)
 	for _, j := range r.Jobs {

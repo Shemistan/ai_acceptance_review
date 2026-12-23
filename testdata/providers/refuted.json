@@ -1,0 +1,1 @@
+{"skeptic":[{"finding_id":"F-802b1a995f4e6c03","job_id":"skeptic-F-802b1a995f4e6c03","decision":"refuted","supporting_evidence":[],"counter_evidence":["L5"],"reason":"В строке 5 функция всегда возвращает пустую строку, поле phone не читается.","remaining_question":""}]}

@@ -21,7 +21,6 @@ import (
 	"github.com/Shemistan/taskcheck/internal/policy"
 	"github.com/Shemistan/taskcheck/internal/providers"
 	"github.com/Shemistan/taskcheck/internal/report"
-	"github.com/Shemistan/taskcheck/internal/routing"
 	"github.com/Shemistan/taskcheck/internal/runner"
 	"github.com/Shemistan/taskcheck/internal/snapshot"
 	"github.com/Shemistan/taskcheck/internal/source"
@@ -124,10 +123,14 @@ func (s *session) action(command, project, plan, checksum, budget string, limit 
 			args[k] = v
 		}
 	}
+	if s.parent != "" {
+		command = "recheck"
+		args["parent_run_id"] = []string{s.parent}
+	}
 	return store.Action{ID: "R-" + s.id(), Request: key, Project: project, Command: command, Plan: plan, Checksum: checksum, Budget: budget, Limit: limit, Digest: domain.Digest([]any{args, inputs})}
 }
 
-func startDemo(ctx context.Context, o options, in io.Reader, out io.Writer, proc runner.Process, req app.Request, opt snapshot.Options, settings string, refs []string) (int, error) {
+func startReview(ctx context.Context, o options, in io.Reader, out io.Writer, proc runner.Process, req app.Request, opt snapshot.Options, settings string, refs []string) (int, error) {
 	c := req.Config
 	if c.Limits.CostPolicy != "observe" || len(c.Profiles) == 0 {
 		return 2, errors.New("unsupported: нужен профиль Auto с cost_policy=observe")
@@ -146,29 +149,26 @@ func startDemo(ctx context.Context, o options, in io.Reader, out io.Writer, proc
 			return 2, err
 		}
 	}
-	b.DemoPath, err = filepath.Abs(o.get("demo"))
-	if err != nil || policy.Excluded(b.DemoPath, c.Privacy.Exclude) {
-		return 2, errors.New("invalid demo path")
-	}
-	raw, err := config.ReadFile(ctx, b.DemoPath)
-	if err != nil {
-		return 3, err
-	}
-	if policy.Sensitive(string(raw)) {
-		return 2, errors.New("policy_denied: sensitive demo")
-	}
-	b.DemoHash = domain.Digest(raw)
-	fake, err := providers.NewFake(raw)
-	if err != nil {
-		return 2, err
-	}
-	for _, profile := range []string{c.Orchestration.Orchestrator, c.Orchestration.Extractor, c.Orchestration.Auditor} {
-		if profile != "" && !routing.Compatible(ctx, c, fake, profile) {
-			return 2, errors.New("incompatible service profile")
+	var provider providers.Provider
+	if o.has("demo") {
+		b.DemoPath, err = filepath.Abs(o.get("demo"))
+		if err != nil || policy.Excluded(b.DemoPath, c.Privacy.Exclude) {
+			return 2, errors.New("invalid demo path")
 		}
-	}
-	if len(routing.Pool(ctx, c, fake)) == 0 {
-		return 2, errors.New("no compatible reviewer")
+		raw, err := config.ReadFile(ctx, b.DemoPath)
+		if err != nil {
+			return 3, err
+		}
+		if policy.SensitiveJSON(raw) {
+			return 2, errors.New("policy_denied: sensitive demo")
+		}
+		b.DemoHash = domain.Digest(raw)
+		provider, err = providers.NewFake(raw)
+		if err != nil {
+			return 2, err
+		}
+	} else {
+		provider = models(c, opt.Repo, proc)
 	}
 	s, err := openSession(o, in, out, proc)
 	if err != nil {
@@ -207,15 +207,28 @@ func startDemo(ctx context.Context, o options, in io.Reader, out io.Writer, proc
 		if d.Purpose == "target" && d.Digest == "" {
 			return 3, errors.New("unavailable source without approved revision")
 		}
-		if d.Purpose == "target" && policy.Sensitive(d.Text) {
+		if policy.Sensitive(d.Text) || policy.Sensitive(ref) {
 			return 2, errors.New("policy_denied: sensitive target")
 		}
 		b.Approvals = append(b.Approvals, approval)
 	}
 	plan := "P-" + s.id()
 	a := s.action(o.command, opt.Repo, plan, "", "B-"+s.id(), c.Limits.MaxCalls, []any{b.SourceHashes, b.DemoHash})
+	if id, err := s.db.Lookup(ctx, a); err != nil {
+		return failure(err)
+	} else if id != "" {
+		return s.show(ctx, id, "", true)
+	}
+	snap, err := snapshot.Capture(ctx, proc, opt)
+	if errors.Is(err, snapshot.ErrBase) {
+		return 2, err
+	}
+	if err != nil {
+		return 3, err
+	}
+	req.Snapshot = &snap
 	saved := app.Saved{Config: c, Binding: b}
-	return s.perform(ctx, a, saved, req, fake, nil)
+	return s.perform(ctx, a, saved, req, provider, nil)
 }
 
 func (s *session) loadPlan(ctx context.Context, id string) (app.Saved, string, error) {
@@ -224,7 +237,7 @@ func (s *session) loadPlan(ctx context.Context, id string) (app.Saved, string, e
 	if err == nil {
 		err = json.Unmarshal(data, &saved)
 	}
-	if err == nil && (saved.Plan.ID != id || !saved.Plan.Simulation) {
+	if err == nil && (saved.Plan.ID != id || saved.Plan.Simulation != (saved.Binding.DemoPath != "")) {
 		err = store.ErrConflict
 	}
 	return saved, hash, err
@@ -260,7 +273,7 @@ func (s *session) fresh(ctx context.Context, saved app.Saved) (snapshot.Snapshot
 		}
 	}
 	for i, ref := range b.Refs {
-		if ref == "-" || saved.Plan.Sources[i].Purpose != "target" {
+		if ref == "-" {
 			continue
 		}
 		raw, err := config.ReadFile(ctx, ref)
@@ -273,7 +286,7 @@ func (s *session) fresh(ctx context.Context, saved app.Saved) (snapshot.Snapshot
 		} else if raw != nil && source.Hash(string(raw)) != b.SourceHashes[i] {
 			state = "changed"
 		}
-		if saved.Plan.Sources[i].Authority != "owner_input" {
+		if saved.Plan.Sources[i].Purpose == "target" && saved.Plan.Sources[i].Authority != "owner_input" {
 			_, hash, err := s.db.Approved(ctx, b.Git.Repo, ref)
 			if err != nil {
 				unknown(err)
@@ -282,11 +295,13 @@ func (s *session) fresh(ctx context.Context, saved app.Saved) (snapshot.Snapshot
 			}
 		}
 	}
-	raw, err := config.ReadFile(ctx, b.DemoPath)
-	if err != nil {
-		unknown(err)
-	} else if domain.Digest(raw) != b.DemoHash {
-		state = "changed"
+	if b.DemoPath != "" {
+		raw, err := config.ReadFile(ctx, b.DemoPath)
+		if err != nil {
+			unknown(err)
+		} else if domain.Digest(raw) != b.DemoHash {
+			state = "changed"
+		}
 	}
 	for _, c := range saved.Plan.Criteria {
 		if c.ExcludedUntil != nil && !c.ExcludedUntil.After(s.now()) {
@@ -304,6 +319,9 @@ func stored(ctx context.Context, o options, in io.Reader, out io.Writer, proc ru
 		return 4, err
 	}
 	defer s.db.Close()
+	if o.command == "recheck" {
+		return s.recheck(ctx)
+	}
 	if o.command == "requirements approve" {
 		return s.approve(ctx)
 	}
@@ -313,6 +331,18 @@ func stored(ctx context.Context, o options, in io.Reader, out io.Writer, proc ru
 			id = o.args[0]
 		}
 		if o.command == "cancel" {
+			if o.get("format") == "host-summary" {
+				state, err := s.db.Load(ctx, id, "")
+				if err != nil {
+					return failure(err)
+				}
+				var access app.Saved
+				access.Binding.Git.Repo = state.Meta.Project
+				access.Binding.ConfigPath = state.Meta.ConfigPath
+				if !state.Meta.HostSummary || !hostAllowed(ctx, access) {
+					return 2, errors.New("policy_denied")
+				}
+			}
 			if err = s.db.Cancel(ctx, id); err != nil {
 				return failure(err)
 			}
@@ -332,6 +362,7 @@ func stored(ctx context.Context, o options, in io.Reader, out io.Writer, proc ru
 		return 2, errors.New("policy_denied")
 	}
 	var patch *planner.Patch
+	var patchDigest string
 	cmd := "review"
 	if o.has("revise") {
 		cmd = "revise"
@@ -345,6 +376,7 @@ func stored(ctx context.Context, o options, in io.Reader, out io.Writer, proc ru
 		if policy.Sensitive(string(raw)) {
 			return 2, errors.New("policy_denied: patch")
 		}
+		patchDigest = domain.Digest(raw)
 		patch = new(planner.Patch)
 		if err = config.Decode(raw, "plan_patch", patch); err != nil {
 			return 2, err
@@ -356,7 +388,12 @@ func stored(ctx context.Context, o options, in io.Reader, out io.Writer, proc ru
 			}
 		}
 	}
-	a := s.action(cmd, b.Git.Repo, id, checksum, saved.Plan.Budget, saved.Config.Limits.MaxCalls, patch)
+	a := s.action(cmd, b.Git.Repo, id, checksum, saved.Plan.Budget, saved.Config.Limits.MaxCalls, patchDigest)
+	if existing, err := s.db.Lookup(ctx, a); err != nil {
+		return failure(err)
+	} else if existing != "" {
+		return s.show(ctx, existing, "", true)
+	}
 	snap, freshness := s.fresh(ctx, saved)
 	if freshness != "current" {
 		// A previously started review can still be read for its original version.
@@ -375,15 +412,18 @@ func stored(ctx context.Context, o options, in io.Reader, out io.Writer, proc ru
 		}
 		return 2, store.ErrConflict
 	}
-	raw, err := config.ReadFile(ctx, b.DemoPath)
-	if err != nil || domain.Digest(raw) != b.DemoHash {
-		return 2, store.ErrConflict
+	var provider providers.Provider = models(saved.Config, b.Git.Repo, proc)
+	if saved.Plan.Simulation {
+		raw, err := config.ReadFile(ctx, b.DemoPath)
+		if err != nil || domain.Digest(raw) != b.DemoHash {
+			return 2, store.ErrConflict
+		}
+		provider, err = providers.NewFake(raw)
+		if err != nil {
+			return 2, err
+		}
 	}
-	fake, err := providers.NewFake(raw)
-	if err != nil {
-		return 2, err
-	}
-	return s.perform(ctx, a, saved, app.Request{Snapshot: &snap}, fake, patch)
+	return s.perform(ctx, a, saved, app.Request{Snapshot: &snap, DiffOnly: saved.Plan.ReviewType == "code_review"}, provider, patch)
 }
 
 func (s *session) approve(ctx context.Context) (int, error) {

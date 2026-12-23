@@ -1,17 +1,19 @@
 # TaskCheck v3.0 · журнал поставки
 
-Реализованы M0 и сквозной прототип M1. Для следующих этапов `blocked` означает, что реализация вне текущего задания. Имена будущих тестов плановые. Команды Live требуют отдельного разрешения и синтетического окружения.
+Реализованы M0, сквозной прототип M1 и ядро M2.1. Статус `blocked` означает, что часть этапа вне текущего задания или требует отдельной живой проверки. Имена будущих тестов плановые. Команды Live требуют отдельного разрешения и синтетического окружения.
 
 | Этап | Статус | Критерии | Команды проверки | Фактический результат | Следующий шаг |
 |---|---|---|---|---|---|
 | M0 | verified_offline | Строгий YAML, доверие, CLI, снимок Git, индекс манифестов, doctor, локальный план | `make build check race` | Сборка, формат, vet, тесты и race прошли. T01–T03 зелёные | Проверить совместимость со сквозным прототипом M1 |
 | M1 | verified_offline | От тикета до кодов §12 на двойнике, слепая сверка, обязательства, Auto, редакции, очередь, SQLite и отчёты | `make build check race test-contracts test-e2e demo` | Проверены 15 T-ID, таблица решений и служебные коды. В статической симуляции APP-312 получен код 20 | M2.1 по отдельному заданию |
-| M2 | blocked | MVP на пяти проектах, семь ролей, два CLI и оба хоста, лимиты, оспаривание, полный повтор | `make check race test-sandbox test-live test-eval` | Не запускался | Пройти M2.1–M2.6 по порядку |
-| M2.1 | blocked | Первый CLI, приватность, ключ запуска, Go и HTTP в OCI, contacts и members дают 10 → 0 → 20 | `make test-contracts test-backend test-live` | Не запускался | Зафиксировать образы, рецепты, три отчёта и fix-prompt |
+| M2 | blocked | MVP на пяти проектах, семь ролей, два CLI и оба хоста, лимиты, оспаривание, полный повтор | `make check race test-sandbox test-live test-eval` | Проверено ядро M2.1 офлайн | Пройти оставшиеся проверки M2.1–M2.6 |
+| M2.1 | blocked | Первый CLI, приватность, ключ запуска, Go и HTTP в OCI, contacts и members дают 10 → 0 → 20 | `make test-contracts test-backend test-live` | Проверено ядро, полный цикл на стенде в эту работу не входил | Зафиксировать образы, рецепты, три отчёта и fix-prompt |
+| M2.1 · ядро | verified_offline | Адаптеры, Auto, приватность, спор, доставка, отмена и сводка | `go vet ./...`, `go test ./...`, `go test -race ./...` | Офлайн-проверки прошли, включая два формата CLI и конкурентную доставку | Проверить допущенные версии в синтетическом проекте |
+| M2.1 · Live | blocked | Штатный вход, транспорт, модель и изоляция | `TASKCHECK_LIVE=1 TASKCHECK_PROFILE=solo make test-live` | Реальные обращения запрещены для этой задачи | После разрешения повторить для каждого допущенного профиля |
 | M2.2 | blocked | Индекс Go и Web, OpenAPI, подключение и probe, четыре условия orders | `make test-discovery test-backend` | Не запускался | Проверить схемы реестра и сценариев, заморозить операции до тикета |
 | M2.3 | blocked | JS/TS, Chromium, поведение и геометрия web отдельно от PNG на двух ширинах | `make test-web` | Не запускался | Закрепить браузер, шрифты, эталоны и манифест |
 | M2.4 | blocked | learning на одном снимке, разные ученики, повторный вход, независимый API, смена ролей | `make test-fullstack test-routing` | Не запускался | Сверить попытки и политику доступа |
-| M2.5 | blocked | Второй CLI, обёртки, изоляция контекста, повтор доставки, один профиль и смена оркестратора | `make test-plugins test-host-contracts test-live` | Не запускался | Записать версии и матрицу совместимости |
+| M2.5 | blocked | Второй CLI, обёртки, изоляция контекста, повтор доставки, один профиль и смена оркестратора | `make test-plugins test-host-contracts test-live` | Оба протокола проверены на записях. Хосты и подписки не запускались | Проверить обёртки, записать версии и матрицу совместимости |
 | M2.6 | blocked | 20 пар, 40 контрольных и 160 оценок A–D, разбор качества планов, ручных правок и цен | `make test-eval test-sandbox test-live` | Не запускался | Выпустить docs/evaluation.md и отдельный итог MVP |
 | M3 | blocked | 16 ролей, специализации, Matrix, Manual, Hybrid, Budget, квоты, resume и external-json-v1 | `make check race test-routing test-contracts` | Не запускался | Проверить расширения и конкурентные резервы |
 | M4 | blocked | Jira, PR, bundle, контракты, Figma, БД, события, нагрузка, CI, мутации, check-runner-v1 | `make check race test-contracts test-e2e test-sandbox` | Не запускался | Выполнить группы §17 и матрицу ниже |
@@ -61,6 +63,24 @@ Go 1.27.5, macOS arm64. Использовано то же офлайн-окру
 
 Граница M1 — локальный текст, один репозиторий, статическая симуляция. Содержимое CSV, поведение API, реальная изоляция CLI и OCI не проверялись. Для M2 предусмотрены `make test-sandbox` и отдельно разрешённый `make test-live`. Ручной диалог утверждения в TTY не проходился. В тестах запись владельца внесена через интерфейс хранилища. Проверка доверенных версий не переносит базу утверждений между машинами. Рабочие адаптеры, переносимые наборы `--criteria`, восстановление после аварии и последующие этапы остаются за границей этой поставки.
 
+## Проверка ядра M2.1 · 23 декабря 2026
+
+Go 1.27.5, macOS arm64. Применены офлайн-переменные M0. Версии модулей и кэш зависимостей не менялись. Решения и условия допуска описаны в [D-008–D-010](decisions.md#d-008--допуск-cli-и-формат-ответов).
+
+| Команда | Результат |
+|---|---|
+| `make fmt-check`, `gofmt -l testdata/providers/*.go`, `go vet ./...` | Код 0, замечаний нет |
+| `go test ./...`, `go test -race ./...` | Код 0 в обоих прогонах. Синтетические записи, временные каталоги и SQLite, подмена процессов, отдельная собранная CLI-заглушка |
+| `env -u TASKCHECK_LIVE make test-live` | Ожидаемый отказ, напечатано `skipped`, код 2. CLI провайдера не запускался |
+
+В T12 и T13 использованы [безопасные записи](../testdata/providers/) и подменяемый исполнитель. Положительный путь `doctor --live` проверен только на нём. T14 проверяет опровержение с выданной строкой, отказ при чужой ссылке и предел в два служебных вызова. В T30 проверены пакеты, вывод, приватная БД и файлы отчёта. В T44 проверены оба потока хоста и отзыв разрешения.
+
+В T63 на подменённом процессе первая доставка остановлена внутри планирования, её вывод отброшен. Статус вернул ID, повтор дал 22, после завершения расход не изменился. Положительный исход подан на границе хранилища отдельно от статического разбора. При движении HEAD и неизвестной актуальности получен код 20 с `original_exit=0`. Отдельно проверены stdin, старт плана, новый ключ, полный повтор и двойная отмена. T64 проверяет общую проекцию обоих хостов и запрет приёмки в CI.
+
+Офлайн-часть T15 проверяет `TASKCHECK_CHILD`. Для T43 и T65 собран локальный бинарник. Метка stdin обнаружена во всех вариантах, метки глобальных инструкций и соседней сессии видны в положительном контроле и отсутствуют в чистом. Проверены постороннее изображение, коннектор и незаявленный инструмент. Канал наблюдения локальный, без открытия сетевого порта.
+
+**Live остаётся blocked.** Реальные версии, авторизация и состав исходящих запросов не проверены. После отдельного разрешения и проверки транспорта по §10.3 на синтетических данных повторить `TASKCHECK_LIVE=1 TASKCHECK_PROFILE=solo make test-live`, заменяя `solo` на ID каждого допущенного профиля. Цель запускает синтетическую диагностику одного профиля. Для T15 дополнительно нужны запуски одного бинарника из терминала и обоих хостов по §10.5. Для T43 нужен контроль фактического контекста установленного Codex по §19. Обёртки и интеграция со стендом в объём ядра не входят.
+
 ## Матрица §17
 
 | ID | Этап | Тест | Статус |
@@ -76,10 +96,10 @@ Go 1.27.5, macOS arm64. Использовано то же офлайн-окру
 | T09 | M1 | `TestT09_FindingIdentity` | verified_offline |
 | T10 | M1 | `TestT10_PartialBlocker` | verified_offline |
 | T11 | M1 | `TestE2E_T11_StableReport` | verified_offline |
-| T12 | M2 | `TestT12_CLIResults` | blocked |
-| T13 | M2 | `TestT13_BillingIsolation` | blocked |
-| T14 | M2 | `TestT14_Adjudication` | blocked |
-| T15 | M2 Live | `TestT15_HostLaunch` | blocked |
+| T12 | M2 | `TestT12_CLIResults` | verified_offline |
+| T13 | M2 | `TestT13_BillingIsolation`, `TestT13_ProfileAdmission` | verified_offline |
+| T14 | M2 | `TestT14_Adjudication` | verified_offline |
+| T15 | M2 Live | `TestT15_RecursiveLaunch` (verified_offline), запуск из двух хостов (Live) | blocked |
 | T16 | M3 | `TestT16_ProfileModes` | blocked |
 | T17 | M3 | `TestT17_CostReservation` | blocked |
 | T18 | M3 | `TestT18_ResumeBudget` | blocked |
@@ -94,7 +114,7 @@ Go 1.27.5, macOS arm64. Использовано то же офлайн-окру
 | T27 | M5 | `TestT27_FindingLifecycle` | blocked |
 | T28 | M5 | `TestT28_Contribution` | blocked |
 | T29 | M5 | `TestT29_ProjectMemory` | blocked |
-| T30 | M2 | `TestT30_SecretIsolation` | blocked |
+| T30 | M2 | `TestT30_SecretIsolation` | verified_offline |
 | T31 | M1 | `TestE2E_T31_StaleInputs` | verified_offline |
 | T32 | M6 | `TestT32_CleanInstall` | blocked |
 | T33 | M1 | `TestT33_CompoundAudit` | verified_offline |
@@ -107,8 +127,8 @@ Go 1.27.5, macOS arm64. Использовано то же офлайн-окру
 | T40 | M5 | `TestT40_NewRoute` | blocked |
 | T41 | M2 | `TestT41_StubTest` | blocked |
 | T42 | M2 | `TestT42_ConflictingAttempts` | blocked |
-| T43 | M2 Live | `TestT43_CodexContext` | blocked |
-| T44 | M2 | `TestT44_HostPrivacy` | blocked |
+| T43 | M2 Live | `TestT43_CodexContext` (verified_offline), штатный Codex (Live) | blocked |
+| T44 | M2 | `TestT44_HostPrivacy` | verified_offline |
 | T45 | M2 | `TestT45_Members` | blocked |
 | T46 | M4 | `TestT46_CIBuild` | blocked |
 | T47 | M1 | `TestE2E_T47_PlanRevision`, `TestContractPlanEdits` | verified_offline |
@@ -127,9 +147,9 @@ Go 1.27.5, macOS arm64. Использовано то же офлайн-окру
 | T60 | M2 | `TestT60_InvalidComparator` | blocked |
 | T61 | M2 | `TestT61_StaticProof` | blocked |
 | T62 | M2 | `TestT62_EvaluationMask` | blocked |
-| T63 | M2 | `TestT63_RequestReplay` | blocked |
-| T64 | M2 | `TestT64_HostLabels` | blocked |
-| T65 | M2 | `TestT65_ContextProbe` | blocked |
+| T63 | M2 | `TestT63_RequestReplay`, `TestT63_Cancel`, `TestT63_StdinAndPlan`, `TestT63_RecheckKey` | verified_offline |
+| T64 | M2 | `TestT64_HostLabels` | verified_offline |
+| T65 | M2 | `TestT65_ContextProbe`, `TestT43_CodexContext` | verified_offline |
 | T66 | M4 | `TestT66_OfflineSources` | blocked |
 | T67 | M2 | `TestT67_ForbiddenExport` | blocked |
 | T68 | M1 | `TestT68_PolicyObligations` | verified_offline |

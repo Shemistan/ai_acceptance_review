@@ -39,7 +39,7 @@ func Compatible(ctx context.Context, c config.Config, p providers.Provider, id s
 func Pool(ctx context.Context, c config.Config, p providers.Provider) []string {
 	var ids []string
 	for _, id := range c.Orchestration.Reviewers {
-		if Compatible(ctx, c, p, id) {
+		if c.Profiles[id].Allows("review", 0) && Compatible(ctx, c, p, id) {
 			ids = append(ids, id)
 		}
 	}
@@ -147,4 +147,29 @@ func Auto(p *domain.Plan, resp Response, pool, only []string) {
 		p.Decisions = append(p.Decisions, a)
 	}
 	p.Estimate.Planned = len(p.Assignments)
+}
+
+// Independent preserves owner preference within each class. Unknown model
+// families never satisfy an explicit distinct-family requirement.
+func Independent(c config.Config, pool []string, previous string) string {
+	prev := c.Profiles[previous]
+	best, rank := "", -1
+	for _, id := range pool {
+		p := c.Profiles[id]
+		score := 0
+		switch {
+		case p.Family != "" && prev.Family != "" && p.Family != prev.Family:
+			score = 3
+		case c.Orchestration.Hybrid.DistinctFamilies:
+			continue
+		case p.Model != prev.Model || p.Adapter != prev.Adapter:
+			score = 2
+		case id != previous:
+			score = 1
+		}
+		if score > rank {
+			best, rank = id, score
+		}
+	}
+	return best
 }

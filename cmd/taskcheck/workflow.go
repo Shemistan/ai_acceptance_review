@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -13,6 +14,7 @@ import (
 	"github.com/Shemistan/taskcheck/internal/app"
 	"github.com/Shemistan/taskcheck/internal/domain"
 	"github.com/Shemistan/taskcheck/internal/planner"
+	"github.com/Shemistan/taskcheck/internal/policy"
 	"github.com/Shemistan/taskcheck/internal/providers"
 	"github.com/Shemistan/taskcheck/internal/report"
 	"github.com/Shemistan/taskcheck/internal/routing"
@@ -21,6 +23,11 @@ import (
 )
 
 func (s *session) perform(ctx context.Context, a store.Action, saved app.Saved, req app.Request, provider providers.Provider, patch *planner.Patch) (code int, err error) {
+	a.Timeout, _ = time.ParseDuration(saved.Config.Limits.RunTimeout)
+	a.Meta = store.Metadata{Project: a.Project, ConfigPath: saved.Binding.ConfigPath, ReviewType: "acceptance", Simulation: saved.Binding.DemoPath != "", HostSummary: saved.Config.Privacy.HostOutput != "deny"}
+	if req.DiffOnly {
+		a.Meta.ReviewType = "code_review"
+	}
 	id, replay, err := s.db.Reserve(ctx, a)
 	if err != nil {
 		return failure(err)
@@ -33,8 +40,7 @@ func (s *session) perform(ctx context.Context, a store.Action, saved app.Saved, 
 	if err != nil {
 		return failure(err)
 	}
-	timeout, _ := time.ParseDuration(saved.Config.Limits.RunTimeout)
-	work, cancel := context.WithTimeout(ctx, timeout)
+	work, cancel := context.WithTimeout(ctx, a.Timeout)
 	defer cancel()
 	finished := false
 	defer func() {
@@ -42,8 +48,9 @@ func (s *session) perform(ctx context.Context, a store.Action, saved app.Saved, 
 			stage := "failed"
 			if errors.Is(err, context.Canceled) || ctx.Err() != nil {
 				stage = "interrupted"
+				code = 130
 			}
-			if e := s.db.SetState(dbctx, id, stage, nil); e != nil {
+			if e := s.db.Fail(dbctx, id, stage, code); e != nil {
 				code, err = 4, e
 			}
 		}
@@ -67,6 +74,41 @@ func (s *session) perform(ctx context.Context, a store.Action, saved app.Saved, 
 		}
 	}()
 	defer func() { cancel(); <-done }()
+	if !a.Meta.Simulation && patch == nil {
+		minimum, limit := len(saved.Plan.Assignments), saved.Config.Limits.MaxCalls
+		if a.Checksum == "" {
+			minimum = 3
+			if req.DiffOnly {
+				minimum = 1
+			}
+			if a.Command != "plan" {
+				minimum = app.Plan(req).Usage.Min
+			}
+		} else {
+			limit = saved.Plan.Estimate.Remaining
+		}
+		if limit < minimum {
+			return 2, fmt.Errorf("budget: нужны минимум %d выз., доступно %d", minimum, limit)
+		}
+		if s.diag != nil && s.get("format") != "host-summary" {
+			o := saved.Config.Orchestration
+			fmt.Fprintf(s.diag, "Вызовов от %d до %d с учётом повторов и споров. Цена неизвестна.\n", minimum, limit)
+			if a.Checksum == "" {
+				if !req.DiffOnly {
+					fmt.Fprintf(s.diag, "Требования — %s.\n", strings.Join(domain.Sorted([]string{cmp.Or(o.Extractor, o.Orchestrator), cmp.Or(o.Auditor, o.Orchestrator)}), ", "))
+				}
+				fmt.Fprintf(s.diag, "План и метаданные — %s.\n", o.Orchestrator)
+			}
+			if a.Command != "plan" {
+				fmt.Fprintf(s.diag, "Требования, метаданные и исходники — разрешённые профили из пула %s.\n", strings.Join(routing.Pool(work, saved.Config, provider), ", "))
+			}
+		}
+	}
+	if a.Checksum == "" || patch != nil {
+		if code, err = preflight(work, saved.Config, provider, req.DiffOnly); err != nil {
+			return code, err
+		}
+	}
 	engine := app.Engine{Ledger: s.db, Provider: provider, Config: saved.Config, Run: id, PlanID: a.Plan, Budget: a.Budget, Now: s.now, Freshness: func() string { _, fresh := s.fresh(dbctx, saved); return fresh }}
 	if a.Checksum == "" || patch != nil {
 		if err = s.db.SetState(dbctx, id, "planning", nil); err != nil {
@@ -109,10 +151,13 @@ func (s *session) perform(ctx context.Context, a store.Action, saved app.Saved, 
 		if err != nil {
 			return 4, err
 		}
-		if err = s.db.SavePlan(dbctx, id, saved.Plan, raw, a.Command == "review"); err != nil {
+		if policy.SensitiveJSON(raw) {
+			return 2, errors.New("policy_denied: sensitive plan")
+		}
+		if err = s.db.SavePlan(dbctx, id, saved.Plan, raw, a.Command == "review" || a.Command == "recheck"); err != nil {
 			return failure(err)
 		}
-		if a.Command != "review" {
+		if a.Command != "review" && a.Command != "recheck" {
 			if err = s.db.SetState(dbctx, id, "finished", planJSON); err != nil {
 				return 4, err
 			}
@@ -130,7 +175,14 @@ func (s *session) perform(ctx context.Context, a store.Action, saved app.Saved, 
 	if err = s.db.SetState(dbctx, id, "reporting", nil); err != nil {
 		return 4, err
 	}
-	result.Run = domain.Run{RunID: id, Request: a.Request, Started: state.Started, Finished: s.now().UTC(), Execution: "replay", State: "finished"}
+	result.Run = domain.Run{RunID: id, Request: a.Request, Started: state.Started, Finished: s.now().UTC(), Execution: "none", State: "finished"}
+	if s.parent != "" {
+		result.ParentRun = &s.parent
+		result.Limitations = append(result.Limitations, "Полный повтор без переноса доказательств.")
+	}
+	if result.Simulation {
+		result.Execution = "replay"
+	}
 	result = report.Normalize(result)
 	raw, err := report.JSON(result)
 	if err != nil {
@@ -138,6 +190,9 @@ func (s *session) perform(ctx context.Context, a store.Action, saved app.Saved, 
 	}
 	if err = schemas.Validate("report", raw); err != nil {
 		return 4, err
+	}
+	if policy.SensitiveJSON(raw) {
+		return 2, errors.New("policy_denied: sensitive report")
 	}
 	files, err := report.Artifacts(result, saved.Plan)
 	if err != nil {
@@ -157,7 +212,7 @@ func (s *session) perform(ctx context.Context, a store.Action, saved app.Saved, 
 }
 func (s *session) printPlan(saved app.Saved, key string) (int, error) {
 	p := saved.Plan
-	summary := report.Summary{Request: key, State: "finished", Plan: p.ID, Type: p.ReviewType, Simulation: true, Execution: "none", Gaps: len(p.Gaps)}
+	summary := report.Summary{Request: key, State: "finished", Plan: p.ID, Type: p.ReviewType, Simulation: p.Simulation, Evaluation: p.Evaluation, Execution: "none", Freshness: "current", Gaps: len(p.Gaps)}
 	return s.write(saved.Binding.Git.Repo, "plan", p, report.Plan(p), summary, 0)
 }
 func (s *session) show(ctx context.Context, id, key string, replay bool) (int, error) {
@@ -175,23 +230,45 @@ func (s *session) show(ctx context.Context, id, key string, replay bool) (int, e
 	if err != nil && !errors.Is(err, store.ErrMissing) {
 		return failure(err)
 	}
+	if errors.Is(err, store.ErrMissing) {
+		if st.State == "finished" {
+			return 4, errors.New("artifact_lost: plan")
+		}
+		saved.Binding.Git.Repo = st.Meta.Project
+		saved.Binding.ConfigPath = st.Meta.ConfigPath
+		saved.Config.Privacy.HostOutput = "deny"
+		if st.Meta.HostSummary {
+			saved.Config.Privacy.HostOutput = "summary"
+		}
+	}
 	if s.get("format") == "host-summary" && !hostAllowed(ctx, saved) {
 		return 2, errors.New("policy_denied")
 	}
 	repo := saved.Binding.Git.Repo
-	if st.State == "finished" && r.RunID != "" && (s.command == "report" || replay) {
-		code := 0
-		if replay {
-			_, fresh := s.fresh(ctx, saved)
-			if fresh != "current" && !r.Stale {
-				r.Freshness, r.Stale = fresh, fresh == "changed"
-				if r.Exit == 0 || r.Exit == 21 {
-					r.Exit, r.Verdict = 20, "inconclusive"
-				}
+	if st.State == "finished" && r.RunID != "" {
+		_, fresh := s.fresh(ctx, saved)
+		if fresh != "current" && !r.Stale {
+			r.Freshness, r.Stale = fresh, fresh == "changed"
+			if r.Exit == 0 || r.Exit == 21 {
+				r.Exit, r.Verdict = 20, "inconclusive"
 			}
-			code = r.Exit
 		}
-		return s.write(repo, "report", report.Normalize(r), report.Markdown(r), report.Host(r), code)
+		if s.command == "report" || replay {
+			code := 0
+			if replay {
+				code = r.Exit
+			}
+			return s.write(repo, "report", report.Normalize(r), report.Markdown(r), report.Host(r), code)
+		}
+	} else {
+		r.Simulation, r.ReviewType = st.Meta.Simulation, st.Meta.ReviewType
+		if saved.Plan.ID != "" {
+			r.Simulation, r.Evaluation, r.ReviewType = saved.Plan.Simulation, saved.Plan.Evaluation, saved.Plan.ReviewType
+		}
+		r.Execution, r.Freshness = "none", "unknown"
+		if r.Simulation && (st.State == "reviewing" || st.State == "verifying" || st.State == "reporting") {
+			r.Execution = "replay"
+		}
 	}
 	if s.command == "report" {
 		return 2, errors.New("no completed review")
@@ -208,16 +285,19 @@ func (s *session) show(ctx context.Context, id, key string, replay bool) (int, e
 	if replay {
 		switch st.State {
 		case "failed":
-			return 4, errors.New("previous operation failed")
+			code = st.Failure
+			if code == 0 {
+				code = 4
+			}
 		case "interrupted":
-			return 130, errors.New("previous operation cancelled")
+			code = 130
 		default:
 			code = 22
 			st.State = "in_progress"
 		}
 	}
 	var md strings.Builder
-	fmt.Fprintf(&md, "# %s · %s · simulation=true · evaluation=false\n", st.ID, st.State)
+	fmt.Fprintf(&md, "# simulation=%t · evaluation=%t · %s · %s · freshness=%s\n", r.Simulation, r.Evaluation, st.ID, st.State, r.Freshness)
 	for _, j := range jobs {
 		fmt.Fprintf(&md, "- %s · %s · %s\n", j.ID, j.Role, j.Status)
 	}
@@ -231,9 +311,21 @@ func (s *session) show(ctx context.Context, id, key string, replay bool) (int, e
 		Verdict    string       `json:"verdict"`
 		Simulation bool         `json:"simulation"`
 		Evaluation bool         `json:"evaluation"`
+		Execution  string       `json:"execution"`
+		ReviewType string       `json:"review_type"`
+		Freshness  string       `json:"freshness"`
+		Stale      bool         `json:"stale"`
+		Original   *int         `json:"original_exit,omitempty"`
 		Exit       int          `json:"exit_code"`
-	}{st, jobs, r.Gaps, r.Verdict, true, false, code}
+	}{st, jobs, r.Gaps, r.Verdict, r.Simulation, r.Evaluation, r.Execution, r.ReviewType, r.Freshness, r.Stale, nil, code}
+	if st.Failure != 0 {
+		v.Original = &st.Failure
+	}
+	if r.RunID != "" {
+		v.Original = &r.Original
+		v.Exit = r.Exit
+	}
 	summary := report.Host(r)
-	summary.Run, summary.Request, summary.Plan, summary.State, summary.Simulation, summary.Exit = st.ID, st.Request, st.Plan, st.State, true, code
+	summary.Run, summary.Request, summary.Plan, summary.State, summary.Simulation, summary.Exit = st.ID, st.Request, st.Plan, st.State, r.Simulation, v.Exit
 	return s.write(repo, "", v, md.String(), summary, code)
 }

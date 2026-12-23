@@ -21,6 +21,9 @@ import (
 )
 
 type Profile struct {
+	ContextBytes int      `json:"max_context_bytes,omitempty"`
+	DataClasses  []string `json:"data_classes,omitzero"`
+	Family       string   `json:"family,omitempty"`
 	Adapter      string   `json:"adapter"`
 	Model        string   `json:"model"`
 	Auth         string   `json:"auth"`
@@ -28,6 +31,28 @@ type Profile struct {
 	MaxParallel  int      `json:"max_parallel"`
 	QuotaGroup   string   `json:"quota_group,omitempty"`
 	APIKeyEnv    string   `json:"api_key_env,omitempty"`
+}
+
+// A text review may contain task excerpts, source code and metadata. An
+// explicitly narrower grant can still be used for blind service jobs.
+func (p Profile) Allows(purpose string, size int) bool {
+	if p.ContextBytes > 0 && size > p.ContextBytes {
+		return false
+	}
+	if p.DataClasses == nil {
+		return true
+	}
+	if !slices.Contains(p.DataClasses, "task") {
+		return false
+	}
+	switch purpose {
+	case "extract", "audit":
+		return true
+	case "plan":
+		return slices.Contains(p.DataClasses, "metadata")
+	default:
+		return slices.Contains(p.DataClasses, "source") && slices.Contains(p.DataClasses, "metadata")
+	}
 }
 
 type Orchestration struct {
@@ -196,6 +221,9 @@ func Parse(data []byte) (Config, error) {
 		return Config{}, errors.New("limits.max_cost_usd: required for cost policy")
 	}
 	for id, p := range c.Profiles {
+		if p.Auth == "api" && p.APIKeyEnv == "" {
+			return Config{}, fmt.Errorf("profiles.%s.api_key_env: required for API authorization", id)
+		}
 		if p.MaxParallel == 0 {
 			p.MaxParallel = 1
 			c.Profiles[id] = p

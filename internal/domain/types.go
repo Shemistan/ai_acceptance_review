@@ -171,20 +171,22 @@ type Plan struct {
 	Estimate    Usage               `json:"estimated_usage"`
 }
 type Job struct {
-	ID        string   `json:"job_id"`
-	Purpose   string   `json:"purpose"`
-	Role      string   `json:"role_id"`
-	Requested string   `json:"requested_profile"`
-	Profile   string   `json:"effective_profile"`
-	Model     string   `json:"model"`
-	Criteria  []string `json:"criterion_ids"`
-	Subjects  []string `json:"subject_ids"`
-	Depends   []string `json:"depends_on"`
-	Required  bool     `json:"required"`
-	Status    string   `json:"status"`
-	Attempts  int      `json:"attempts"`
-	Usage     int      `json:"usage"`
-	Error     string   `json:"error"`
+	Tokens        *int     `json:"tokens,omitempty"`
+	EstimatedCost *float64 `json:"estimated_cost_usd,omitempty"`
+	ID            string   `json:"job_id"`
+	Purpose       string   `json:"purpose"`
+	Role          string   `json:"role_id"`
+	Requested     string   `json:"requested_profile"`
+	Profile       string   `json:"effective_profile"`
+	Model         string   `json:"model"`
+	Criteria      []string `json:"criterion_ids"`
+	Subjects      []string `json:"subject_ids"`
+	Depends       []string `json:"depends_on"`
+	Required      bool     `json:"required"`
+	Status        string   `json:"status"`
+	Attempts      int      `json:"attempts"`
+	Usage         int      `json:"usage"`
+	Error         string   `json:"error"`
 }
 type Location struct {
 	Subject string `json:"subject_id"`
@@ -206,7 +208,17 @@ type Candidate struct {
 	Location   Location `json:"location"`
 	Suggestion string   `json:"suggestion"`
 }
+type Adjudication struct {
+	Finding  string   `json:"finding_id"`
+	Job      string   `json:"job_id"`
+	Decision string   `json:"decision"`
+	Support  []string `json:"supporting_evidence"`
+	Counter  []string `json:"counter_evidence"`
+	Reason   string   `json:"reason"`
+	Question string   `json:"remaining_question"`
+}
 type Finding struct {
+	Adjudications []Adjudication `json:"adjudications,omitempty"`
 	Candidate
 	ID          string      `json:"finding_id"`
 	Fingerprint string      `json:"fingerprint"`

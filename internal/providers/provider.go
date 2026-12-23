@@ -25,7 +25,19 @@ type Invocation struct {
 	Instructions string          `json:"instructions"`
 	Data         json.RawMessage `json:"data"`
 }
-type Completion struct{ Result json.RawMessage }
+type Completion struct {
+	Result        json.RawMessage
+	Model         string
+	Tokens        *int
+	EstimatedCost *float64
+}
+
+var (
+	ErrIncompatible = errors.New("incompatible")
+	ErrInvalid      = errors.New("invalid_output")
+	ErrAuth         = errors.New("auth")
+	ErrUnsupported  = errors.New("unsupported")
+)
 
 // Fake has no process, repository, network or session handle. Each role
 // consumes its own sequence, independent of other roles' completion order.
@@ -63,7 +75,7 @@ func (f *Fake) Run(ctx context.Context, req Invocation) (Completion, error) {
 		return Completion{}, errors.New("unavailable")
 	}
 	f.answers[key] = seq[1:]
-	return Completion{seq[0]}, nil
+	return Completion{Result: seq[0]}, nil
 }
 func (f *Fake) Invocations() []Invocation {
 	f.mu.Lock()

@@ -129,7 +129,7 @@ func TestE2E_T05_OutsideDiff(t *testing.T) {
 	before := hashes(t, f.repo)
 	var r domain.Report
 	raw := f.call(t, 20, &r, f.args("review", "--request-id", "demo-review")...)
-	if len(r.Criteria) != 2 || len(r.Obligations) != 4 || r.Criteria[1].Status != "not_verified" || r.Verdict != "inconclusive" || r.Complete || !r.Simulation || r.Evaluation || r.Execution != "replay" || r.Freshness != "current" || r.Usage.Calls != 5 || r.Estimate.Remaining != 21 || r.Coverage.Completed != 2 {
+	if len(r.Criteria) != 2 || len(r.Obligations) != 4 || r.Criteria[1].Status != "not_verified" || r.Verdict != "inconclusive" || r.Complete || !r.Simulation || r.Evaluation || r.Execution != "replay" || r.Freshness != "current" || r.Usage.Calls != 7 || r.Estimate.Remaining != 21 || r.Coverage.Completed != 2 {
 		t.Fatalf("%s", raw)
 	}
 	for _, ch := range r.Subjects[0].Changes {
@@ -177,7 +177,7 @@ func TestE2E_T47_PlanRevision(t *testing.T) {
 	var r, again domain.Report
 	f.call(t, 20, &r, "review", "--plan", next.ID)
 	f.call(t, 20, &again, "review", "--plan", next.ID)
-	if again.RunID != r.RunID || r.ID != next.ID || r.Usage.Calls != 5 || r.Criteria[1].Status != "needs_clarification" {
+	if again.RunID != r.RunID || r.ID != next.ID || r.Usage.Calls != 7 || r.Criteria[1].Status != "needs_clarification" {
 		t.Fatal(r)
 	}
 	f.call(t, 2, nil, "plan", "--revise", next.ID, "--patch", contacts+"patch.yaml")

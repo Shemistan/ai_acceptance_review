@@ -108,7 +108,7 @@ func TestCLICommands(t *testing.T) {
 		"plan --task t --explain", "review --jira APP-312 --pr 248 --mode hybrid --checks sandbox",
 		"review --task t --bundle b", "review --diff-only --head HEAD --base main", "review --task - --scope staged --mode matrix --orchestrator lead --reviewers a,b --max-parallel 3",
 		"report R --format fix-prompt --finding F-003", "resume R --retry-unknown",
-		"recheck R --head HEAD --full", "eval --suite s --live", "feedback R F-003 --decision false-positive --reason x", "feedback R --assertion id --decision wrong-scenario --reason x",
+		"eval --suite s --live", "feedback R F-003 --decision false-positive --reason x", "feedback R --assertion id --decision wrong-scenario --reason x",
 		"stats --by role,profile", "memory list", "memory approve X", "memory forget X", "purge --run R",
 	} {
 		t.Run(line, func(t *testing.T) {

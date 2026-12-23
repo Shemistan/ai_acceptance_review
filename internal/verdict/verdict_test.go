@@ -195,3 +195,24 @@ func TestT58_UntrustedCannotPass(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+
+func TestT64_HostLabels(t *testing.T) {
+	for _, evaluation := range []bool{false, true} {
+		r := Evaluate(complete())
+		r.Simulation, r.Evaluation = !evaluation, evaluation
+		r.State, r.Execution = "finished", "real"
+		first := `{"simulation":true`
+		if evaluation {
+			first = `{"evaluation":true`
+		}
+		raw, err := json.Marshal(report.Host(r))
+		if err != nil || !strings.HasPrefix(string(raw), first) || r.Exit != 0 || AcceptCI(r, r.Snapshot) {
+			t.Fatal(string(raw), err)
+		}
+		for _, key := range []string{"simulation", "evaluation", "execution", "review_type", "freshness"} {
+			if !strings.Contains(string(raw), `"`+key+`":`) {
+				t.Fatal(key)
+			}
+		}
+	}
+}

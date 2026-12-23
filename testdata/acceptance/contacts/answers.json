@@ -227,5 +227,31 @@
         "Значение поля CSV не наблюдалось"
       ]
     }
+  ],
+  "skeptic": [
+    {
+      "finding_id": "F-802b1a995f4e6c03",
+      "job_id": "skeptic-F-802b1a995f4e6c03",
+      "decision": "unresolved",
+      "supporting_evidence": [
+        "L5"
+      ],
+      "counter_evidence": [],
+      "reason": "По строке 5 неизвестно, проверяет ли права вызывающий код.",
+      "remaining_question": "Какое значение получает viewer при экспорте?"
+    }
+  ],
+  "arbiter": [
+    {
+      "finding_id": "F-802b1a995f4e6c03",
+      "job_id": "arbiter-F-802b1a995f4e6c03",
+      "decision": "unresolved",
+      "supporting_evidence": [
+        "L5"
+      ],
+      "counter_evidence": [],
+      "reason": "Нужна проверка фактического ответа CSV для этой роли.",
+      "remaining_question": "Какое значение получает viewer при экспорте?"
+    }
   ]
 }

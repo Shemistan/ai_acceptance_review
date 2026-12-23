@@ -20,6 +20,9 @@
       "additionalProperties": {
         "type": "object",
         "properties": {
+          "max_context_bytes": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+          "data_classes": {"type": "array", "items": {"type": "string", "enum": ["task", "source", "metadata", "artifacts", "images"]}, "uniqueItems": true},
+          "family": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
           "adapter": {"type": "string", "enum": ["claude-code", "codex-cli", "external-json-v1"]},
           "model": {"type": "string", "minLength": 1,"maxLength": 4096},
           "auth": {"type": "string", "enum": ["api", "cli"]},

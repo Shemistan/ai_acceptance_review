@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"syscall"
 	"time"
 
 	"github.com/Shemistan/taskcheck/internal/domain"
@@ -28,11 +29,19 @@ type DB struct {
 	root string
 	now  func() time.Time
 }
+type Metadata struct {
+	Project, ConfigPath, ReviewType string
+	Simulation, HostSummary         bool
+}
 type Action struct {
+	Meta                                                          Metadata
+	Timeout                                                       time.Duration
 	ID, Request, Command, Project, Digest, Plan, Checksum, Budget string
 	Limit                                                         int
 }
 type State struct {
+	Meta      Metadata        `json:"-"`
+	Failure   int             `json:"-"`
 	ID        string          `json:"run_id"`
 	Request   string          `json:"request_id"`
 	Plan      string          `json:"plan_id"`
@@ -51,7 +60,11 @@ CREATE TABLE IF NOT EXISTS jobs(run TEXT, id TEXT, attempt INTEGER, data BLOB, P
 CREATE TABLE IF NOT EXISTS events(seq INTEGER PRIMARY KEY AUTOINCREMENT, at DATETIME, run TEXT, job TEXT, kind TEXT, summary TEXT);
 CREATE TABLE IF NOT EXISTS stages(run TEXT, job TEXT, result BLOB, PRIMARY KEY(run,job));
 CREATE TABLE IF NOT EXISTS approvals(project TEXT, ref TEXT, digest TEXT, body TEXT, author TEXT, at DATETIME, PRIMARY KEY(project,ref,digest));
-PRAGMA user_version=1;`
+`
+
+const migration2 = `
+CREATE TABLE IF NOT EXISTS run_meta(run TEXT PRIMARY KEY REFERENCES runs(id), owner INTEGER, pid INTEGER, expires INTEGER, data BLOB, failure INTEGER DEFAULT 0);
+PRAGMA user_version=2;`
 
 func Dir() (string, error) {
 	root := os.Getenv("XDG_STATE_HOME")
@@ -69,7 +82,7 @@ func privateDir(root string) error {
 		return err
 	}
 	fi, err := os.Lstat(root)
-	if err != nil || !fi.IsDir() || fi.Mode().Perm()&0077 != 0 {
+	if err != nil || !fi.IsDir() || int(fi.Sys().(*syscall.Stat_t).Uid) != os.Getuid() || fi.Mode().Perm()&0077 != 0 {
 		return errors.New("state: expected private directory")
 	}
 	return nil
@@ -90,7 +103,7 @@ func Open(root string, now func() time.Time) (*DB, error) {
 		return nil, err
 	}
 	fi, err := os.Lstat(file)
-	if err != nil || !fi.Mode().IsRegular() || fi.Mode().Perm()&0077 != 0 {
+	if err != nil || !fi.Mode().IsRegular() || int(fi.Sys().(*syscall.Stat_t).Uid) != os.Getuid() || fi.Mode().Perm()&0077 != 0 {
 		return nil, errors.New("state: expected private database")
 	}
 	u := url.URL{Scheme: "file", Path: file, RawQuery: "_pragma=busy_timeout(5000)&_txlock=immediate"}
@@ -104,8 +117,10 @@ func Open(root string, now func() time.Time) (*DB, error) {
 	if err == nil {
 		switch version {
 		case 0:
-			_, err = db.Exec(migration)
+			_, err = db.Exec(migration + migration2)
 		case 1:
+			_, err = db.Exec(migration2)
+		case 2:
 		default:
 			err = errors.New("unsupported: state schema")
 		}
@@ -145,8 +160,51 @@ func (s *DB) Load(ctx context.Context, id, key string) (State, error) {
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrMissing
 	}
+	if err != nil {
+		return r, err
+	}
+	var owner, pid int
+	var expires int64
+	err = s.db.QueryRowContext(ctx, "SELECT owner,pid,expires,data,failure FROM run_meta WHERE run=?", r.ID).Scan(&owner, &pid, &expires, &data, &r.Failure)
+	if errors.Is(err, sql.ErrNoRows) {
+		return r, nil // M1 had no run_meta.
+	}
+	if err != nil {
+		return r, err
+	}
+	if owner != os.Getuid() {
+		return State{}, ErrMissing
+	}
+	if err = json.Unmarshal(data, &r.Meta); err != nil {
+		return r, err
+	}
+	if expires > 0 && s.now().Unix() >= expires && errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) && r.State != "finished" && r.State != "failed" && r.State != "interrupted" {
+		if _, err = s.db.ExecContext(ctx, "UPDATE runs SET state='interrupted' WHERE id=? AND state=?", r.ID, r.State); err != nil {
+			return r, err
+		}
+		return s.Load(ctx, r.ID, "")
+	}
 	return r, err
 }
+
+// Lookup lets a retry return the original result even if the current Git
+// reference or executable can no longer be resolved. Reserve repeats this
+// check under the write transaction to serialize concurrent first deliveries.
+func (s *DB) Lookup(ctx context.Context, a Action) (string, error) {
+	var project, cmd, digest, id string
+	err := s.db.QueryRowContext(ctx, "SELECT project,command,digest,run FROM reservations WHERE request=?", a.Request).Scan(&project, &cmd, &digest, &id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if project != a.Project || cmd != a.Command || digest != a.Digest {
+		return "", ErrConflict
+	}
+	return id, nil
+}
+
 func (s *DB) Reserve(ctx context.Context, a Action) (string, bool, error) {
 	id, replay := a.ID, false
 	err := s.tx(ctx, func(tx *sql.Tx) error {
@@ -184,6 +242,13 @@ func (s *DB) Reserve(ctx context.Context, a Action) (string, bool, error) {
 		}
 		if !replay {
 			if _, err = tx.Exec("INSERT INTO runs(id,request,plan,state,started) VALUES(?,?,?,'preparing',?)", id, a.Request, a.Plan, s.now().UTC()); err != nil {
+				return err
+			}
+			meta, err := json.Marshal(a.Meta)
+			if err != nil {
+				return err
+			}
+			if _, err = tx.Exec("INSERT INTO run_meta(run,owner,pid,expires,data) VALUES(?,?,?,?,?)", id, os.Getuid(), os.Getpid(), s.now().Add(a.Timeout+time.Minute).Unix(), meta); err != nil {
 				return err
 			}
 			if a.Checksum == "" {
@@ -237,16 +302,32 @@ func (s *DB) Plan(ctx context.Context, id string) ([]byte, string, error) {
 	}
 	return data, hash, err
 }
+func (s *DB) Fail(ctx context.Context, id, stage string, code int) error {
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.Exec("UPDATE run_meta SET failure=? WHERE run=?", code, id); err != nil {
+			return err
+		}
+		if _, err := tx.Exec("UPDATE runs SET state=? WHERE id=?", stage, id); err != nil {
+			return err
+		}
+		return s.event(tx, id, "", stage, "")
+	})
+}
+
 func (s *DB) SetState(ctx context.Context, id, state string, result []byte) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.Exec("UPDATE runs SET state=?,result=? WHERE id=?", state, result, id); err != nil {
+		res, err := tx.Exec("UPDATE runs SET state=?,result=? WHERE id=? AND cancelled=0", state, result, id)
+		if err != nil {
 			return err
+		}
+		if n, _ := res.RowsAffected(); n != 1 {
+			return context.Canceled
 		}
 		return s.event(tx, id, "", state, "")
 	})
 }
 func (s *DB) Cancel(ctx context.Context, id string) error {
-	res, err := s.db.ExecContext(ctx, "UPDATE runs SET cancelled=1 WHERE id=? AND state NOT IN ('failed','finished','interrupted')", id)
+	res, err := s.db.ExecContext(ctx, "UPDATE runs SET cancelled=1 WHERE id=? AND state NOT IN ('failed','finished','interrupted') AND EXISTS (SELECT 1 FROM run_meta WHERE run=? AND owner=?)", id, id, os.Getuid())
 	if err != nil {
 		return err
 	}
@@ -265,6 +346,13 @@ func (s *DB) Usage(ctx context.Context, budget string) (domain.Usage, error) {
 func (s *DB) Job(ctx context.Context, id, budget string, j domain.Job) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
 		if j.Status == "running" {
+			var cancelled bool
+			if err := tx.QueryRow("SELECT cancelled FROM runs WHERE id=?", id).Scan(&cancelled); err != nil {
+				return err
+			}
+			if cancelled {
+				return context.Canceled
+			}
 			var status string
 			if err := tx.QueryRow("SELECT json_extract(data,'$.status') FROM jobs WHERE run=? AND id=? AND attempt=?", id, j.ID, j.Attempts).Scan(&status); err != nil {
 				return err

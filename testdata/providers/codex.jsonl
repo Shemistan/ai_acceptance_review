@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"synthetic"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"{\"job_id\":\"J1\",\"result\":{\"schema_version\":1,\"candidates\":[],\"limitations\":[]}}"}}
+{"type":"turn.completed","usage":{"input_tokens":91,"cached_input_tokens":0,"output_tokens":14}}

@@ -48,6 +48,7 @@
       "maxItems": 50000,
       "uniqueItems": true
     },
+    "adjudications": {"type": "array", "items": {"$ref": "urn:taskcheck:v1:adjudication"}, "maxItems": 2},
     "originals": {"type": ["array", "null"], "items": {"$ref": "urn:taskcheck:v1:candidate"}, "maxItems": 50000}
   },
   "required": [

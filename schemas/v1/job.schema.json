@@ -25,6 +25,8 @@
     "required": {"type": "boolean"},
     "status": {"type": "string", "maxLength": 1048576},
     "attempts": {"type": "integer"},
+    "tokens": {"type": "integer", "minimum": 0},
+    "estimated_cost_usd": {"type": "number", "minimum": 0},
     "usage": {"type": "integer"},
     "error": {"type": "string", "maxLength": 1048576}
   },
