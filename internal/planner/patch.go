@@ -36,6 +36,7 @@ type Change struct {
 }
 
 type Access struct {
+	Profiles             map[string]config.Profile
 	Checks               config.Checks
 	Rules                []policy.Rule
 	Pool, Only, Required []string
@@ -139,6 +140,9 @@ func Revise(parent domain.Plan, id string, patch Patch, a Access) (domain.Plan, 
 			}
 			diff += " main"
 		case "add_role":
+			if roles.Catalog[x.Role] == "unsupported" {
+				return parent, fmt.Errorf("unsupported: %s", x.Role)
+			}
 			if roles.Catalog[x.Role] == "" || slices.Contains(p.Roles, x.Role) || len(a.Only) > 0 && !slices.Contains(a.Only, x.Role) {
 				return parent, invalid
 			}
@@ -176,6 +180,7 @@ func Revise(parent domain.Plan, id string, patch Patch, a Access) (domain.Plan, 
 		}
 		p.Edit.Changes = append(p.Edit.Changes, strings.TrimSpace(diff))
 	}
+	routing.Profile(&p)
 	Prepare(&p, p.Roles, a.Rules, a.Checks)
 	for _, g := range p.Gaps {
 		if g.Scope == "check" {
@@ -183,13 +188,30 @@ func Revise(parent domain.Plan, id string, patch Patch, a Access) (domain.Plan, 
 		}
 	}
 	p.Checks = domain.Sorted(p.Checks)
-	var resp routing.Response
-	for _, q := range p.Review {
-		if profile := assigned[q.Competency]; profile != "" {
-			resp.Assignments = append(resp.Assignments, routing.Proposal{Question: q.ID, Profile: profile, Risk: "medium", Reason: "Назначение редакции · " + patch.Reason})
+	// A newly derived question must not silently restore an excluded role.
+	only := slices.Clone(a.Only)
+	for _, g := range p.Gaps {
+		if g.Code != "excluded_role" {
+			continue
+		}
+		if len(only) == 0 {
+			for id := range roles.Builtin {
+				only = append(only, id)
+			}
+		}
+		only = slices.DeleteFunc(only, func(id string) bool { return slices.Contains(g.Related, id) })
+		if len(only) == 0 {
+			return parent, invalid
 		}
 	}
-	routing.Auto(&p, resp, a.Pool, a.Only)
+	routing.Offer(&p, a.Pool, only, a.Profiles)
+	var resp routing.Response
+	for _, q := range p.Review {
+		if profile := assigned[q.RequiredRole]; profile != "" {
+			resp.Assignments = append(resp.Assignments, routing.Proposal{Question: q.ID, Role: q.RequiredRole, Fact: q.Fact, Profile: profile, Risk: "medium", Reason: "Назначение редакции · " + patch.Reason})
+		}
+	}
+	routing.Resources{Profiles: a.Profiles, Revision: true}.Auto(&p, resp, a.Pool, only)
 	if len(p.Roles) > p.Estimate.Remaining && len(p.Roles) > len(parent.Roles) {
 		return parent, invalid
 	}

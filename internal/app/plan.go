@@ -2,13 +2,14 @@ package app
 
 import (
 	"fmt"
-	"path"
 	"slices"
 	"strings"
 
 	"github.com/Shemistan/taskcheck/internal/config"
 	"github.com/Shemistan/taskcheck/internal/discovery"
+	"github.com/Shemistan/taskcheck/internal/domain"
 	"github.com/Shemistan/taskcheck/internal/policy"
+	"github.com/Shemistan/taskcheck/internal/routing"
 	"github.com/Shemistan/taskcheck/internal/snapshot"
 	"github.com/Shemistan/taskcheck/internal/source"
 )
@@ -78,106 +79,25 @@ func preview(req Request, index discovery.Result) Preview {
 	if req.Jira {
 		p.Gaps = append(p.Gaps, "jira: удалённая задача не загружена")
 	}
-	var facts policy.Conditions
-	var text strings.Builder
-	for _, doc := range req.Sources {
-		if doc.Purpose == "target" {
-			text.WriteString(strings.ToLower(doc.Text))
-			text.WriteByte('\n')
-		}
-	}
-	task := text.String()
-	has := func(words ...string) bool {
-		for _, w := range words {
-			if strings.Contains(task, w) {
-				return true
-			}
-		}
-		return false
-	}
-	client := has("frontend", "интерфейс", "кнопк", "форму", "браузер", "верстк", "вёрстк", "экран", "button", "layout")
-	server := has("api", "json", "csv", "backend", "сервер", "экспорт", "сохран", "database", "http")
+	local := domain.Plan{ReviewType: p.ReviewType, Sources: req.Sources, Discovery: index}
 	if s := req.Snapshot; s != nil {
+		local.Snapshot, local.Subjects = s.ID, []snapshot.Snapshot{*s}
 		p.SnapshotID = &s.ID
 		p.Git = &GitSummary{s.Scope, s.BaseSHA, s.MergeBaseSHA, s.HeadSHA, s.Changes, s.Outside}
-
-		facts.Services = index.Apps
 		p.Gaps = append(p.Gaps, index.Gaps...)
 		for _, file := range s.Files {
 			if file.Path == ".taskcheck/config.yaml" {
 				p.Gaps = append(p.Gaps, ".taskcheck/config.yaml: настройки из снимка не применялись")
 			}
 		}
-		for _, change := range s.Changes {
-			facts.Paths = append(facts.Paths, change.Path)
-			if change.OldPath != "" {
-				facts.Paths = append(facts.Paths, change.OldPath)
-			}
-			switch path.Ext(change.Path) {
-			case ".tsx", ".jsx", ".vue", ".css", ".html", ".svelte":
-				client = true
-			case ".sql":
-				server = true
-				facts.Areas = append(facts.Areas, "storage")
-			}
-		}
 	} else {
 		p.Gaps = append(p.Gaps, "pr: удалённые ревизии не загружены")
 	}
-	for _, label := range []struct {
-		id    string
-		words []string
-	}{
-		{"feature", []string{"добав", "реализ", "возможност", "add "}},
-		{"bugfix", []string{"исправ", "ошиб", "fix "}},
-		{"refactor", []string{"рефактор", "refactor"}},
-		{"migration", []string{"миграц", "migration"}},
-		{"performance", []string{"производительн", "задержк", "latency"}},
-		{"configuration", []string{"конфигурац", "настройк", "configuration"}},
-		{"documentation", []string{"документац", "readme"}},
-	} {
-		if has(label.words...) {
-			facts.WorkTypes = append(facts.WorkTypes, label.id)
-		}
-	}
-	if has("базу данных", "хранилищ", "database", "сохран") {
-		facts.Areas = append(facts.Areas, "storage")
-	}
-	if has("событи", "очеред", "event") {
-		facts.Areas = append(facts.Areas, "events")
-	}
-	if has("инфраструктур", "деплой", "deploy") {
-		facts.Areas = append(facts.Areas, "infra")
-	}
-	if client {
-		p.Roles = append(p.Roles, "frontend-developer")
-		facts.Areas = append(facts.Areas, "ui")
-	}
-	if server {
-		p.Roles = append(p.Roles, "backend-developer")
-		facts.Areas = append(facts.Areas, "api")
-	}
-	if has("макет", "визуал", "размер", "эталон", "layout", "viewport", "обрез") {
-		p.Roles = append(p.Roles, "ux-designer")
-		facts.WorkTypes = append(facts.WorkTypes, "design")
-	}
-	if has("права", "право", "доступ", "парол", "авторизац", "security", "permission", "auth", "access") {
-		p.Roles = append(p.Roles, "security-engineer")
-		facts.Areas = append(facts.Areas, "authz")
-	}
-	if !client && !server {
-		p.Roles = append(p.Roles, "senior-developer")
-	}
-	if has("если ", "кроме ", "только ", "без ", "except ", "only ") {
-		p.Roles = append(p.Roles, "business-analyst")
-	}
-	if has("ошиб", "провер", "после ", "тест", "test", "при ", "долж", "should") {
-		p.Roles = append(p.Roles, "qa-engineer")
-	}
-	p.Roles = append(p.Roles, req.Roles...)
+	facts := routing.Profile(&local)
+	var matched []policy.Rule
 	for _, rule := range req.Policy.Rules {
 		if rule.When.Matches(facts) {
-			p.Roles = append(p.Roles, rule.Roles...)
+			matched = append(matched, rule)
 			for _, check := range rule.Checks {
 				if req.Config.Checks.Mode == "off" || !slices.Contains(req.Config.Checks.Allowed, check) {
 					p.Gaps = append(p.Gaps, "policy_denied: "+check)
@@ -188,7 +108,10 @@ func preview(req Request, index discovery.Result) Preview {
 		}
 	}
 	p.Facts = facts
-	p.Roles = unique(p.Roles)
+	routing.Questions(&local, req.Roles, matched...)
+	local.Estimate.Remaining = len(local.Review)
+	routing.Auto(&local, routing.Response{}, []string{"preview"}, req.Only)
+	p.Roles = local.Roles
 	planned := 0
 	for _, role := range p.Roles {
 		if len(req.Only) > 0 && !slices.Contains(req.Only, role) {

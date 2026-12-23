@@ -4,12 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"path"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/Shemistan/taskcheck/internal/domain"
 	"github.com/Shemistan/taskcheck/internal/findings"
+	"github.com/Shemistan/taskcheck/internal/routing"
 	"github.com/Shemistan/taskcheck/internal/runner"
 	"github.com/Shemistan/taskcheck/internal/snapshot"
 	"github.com/Shemistan/taskcheck/internal/verdict"
@@ -18,11 +21,13 @@ import (
 )
 
 type ReviewPacket struct {
-	Snapshot  string             `json:"snapshot_id"`
-	Questions []domain.Question  `json:"questions"`
-	Criteria  []domain.Criterion `json:"criteria"`
-	Changes   []snapshot.Change  `json:"changes"`
-	Files     map[string]string  `json:"files"`
+	Snapshot    string              `json:"snapshot_id"`
+	Questions   []domain.Question   `json:"questions"`
+	Criteria    []domain.Criterion  `json:"criteria"`
+	Scenarios   []domain.Scenario   `json:"scenarios"`
+	Obligations []domain.Obligation `json:"obligations"`
+	Changes     []snapshot.Change   `json:"changes"`
+	Files       map[string]string   `json:"files"`
 }
 type ReviewResult struct {
 	Version     int                `json:"schema_version"`
@@ -47,16 +52,19 @@ func (r ReviewResult) Check(packet ReviewPacket) error {
 }
 
 func reviewPacket(p domain.Plan, a domain.Assignment, s snapshot.Snapshot) (ReviewPacket, []string) {
-	packet := ReviewPacket{Snapshot: s.ID, Changes: s.Changes, Files: map[string]string{}}
-	for _, q := range p.Review {
-		if q.ID == a.Question {
-			packet.Questions = append(packet.Questions, q)
+	b := routing.Project(p, a)
+	packet := ReviewPacket{Snapshot: s.ID, Questions: b.Questions, Criteria: b.Criteria, Scenarios: b.Scenarios, Obligations: b.Obligations, Files: map[string]string{}}
+	relevant := func(name string) bool {
+		ext := path.Ext(name)
+		switch a.Role {
+		case "business-analyst":
+			return false
+		case "frontend-developer", "ux-designer":
+			return slices.Contains([]string{".js", ".mjs", ".ts", ".tsx", ".jsx", ".css", ".html", ".vue", ".svelte", ".scss"}, ext)
+		case "backend-developer":
+			return !slices.Contains([]string{".css", ".scss", ".tsx", ".jsx", ".vue", ".svelte"}, ext)
 		}
-	}
-	for _, c := range p.Criteria {
-		if slices.Contains(a.Criteria, c.ID) {
-			packet.Criteria = append(packet.Criteria, c)
-		}
+		return true
 	}
 	var gaps []string
 	// Rank relevant unchanged files alongside changed files, before the rest.
@@ -67,9 +75,15 @@ func reviewPacket(p domain.Plan, a domain.Assignment, s snapshot.Snapshot) (Revi
 	var files []file
 	changed := map[string]bool{}
 	for _, c := range s.Changes {
-		changed[c.Path] = true
+		if relevant(c.Path) || c.OldPath != "" && relevant(c.OldPath) {
+			packet.Changes = append(packet.Changes, c)
+			changed[c.Path] = true
+		}
 	}
 	for _, f := range s.Files {
+		if !relevant(f.Path) {
+			continue
+		}
 		if f.Omitted == "policy_denied" {
 			gaps = append(gaps, f.Path+": policy_denied")
 		}
@@ -77,6 +91,9 @@ func reviewPacket(p domain.Plan, a domain.Assignment, s snapshot.Snapshot) (Revi
 			continue
 		}
 		v := file{path: f.Path, body: string(f.Data)}
+		if a.Role == "frontend-developer" || a.Role == "ux-designer" {
+			v.rank++
+		}
 		if changed[f.Path] {
 			v.rank++
 		}
@@ -92,7 +109,7 @@ func reviewPacket(p domain.Plan, a domain.Assignment, s snapshot.Snapshot) (Revi
 	}
 	slices.SortStableFunc(files, func(a, b file) int { return b.rank - a.rank })
 	data, _ := json.Marshal(packet)
-	left := p.Limits.InputBytes - len(data) - 2048
+	left := min(roles.Builtin[a.Role].ContextBytes, p.Limits.InputBytes) - len(data) - routing.Overhead(a.Role)
 	for _, v := range files {
 		if v.rank == 0 && len(packet.Files) > 0 {
 			continue
@@ -134,6 +151,7 @@ func (e Engine) Review(ctx context.Context, saved Saved, s snapshot.Snapshot) (d
 		return nil
 	}}}
 	limitations := append(slices.Clone(p.Discovery.Gaps), "Только статический разбор. Сборка и исполнение проверок недоступны.")
+	seenRoles := map[string]int{}
 	for i, a := range p.Assignments {
 		w := &worklist[i]
 		bounded := p
@@ -145,12 +163,18 @@ func (e Engine) Review(ctx context.Context, saved Saved, s snapshot.Snapshot) (d
 		if len(omitted) > 0 {
 			p.Gaps = append(p.Gaps, domain.Missing("input", a.Role, "input_limit", "Пропущены фрагменты", "Уточнить область проверки"))
 		}
-		job := e.newJob("review-"+a.Role, "review", a.Role, a.Profile, []string{planID}, a.Criteria)
+		id := "review-" + a.Role
+		seenRoles[a.Role]++
+		if seenRoles[a.Role] > 1 {
+			id += fmt.Sprintf("-%d", seenRoles[a.Role])
+		}
+		job := e.newJob(id, "review", a.Role, a.Profile, []string{planID}, a.Criteria)
+		job.Required = a.Required
 		if err := e.Ledger.Job(dbctx, e.Run, e.Budget, job); err != nil {
 			return domain.Report{}, err
 		}
 		workPackets[job.ID] = packet
-		w.call = call{job: job, payload: packet, instructions: roles.Catalog[a.Role] + "\n" + prompts.Review, schema: "review_result", dst: &w.result, validate: func() error { return w.result.Check(packet) }}
+		w.call = call{job: job, payload: packet, instructions: prompts.Review[a.Role], schema: "review_result", dst: &w.result, validate: func() error { return w.result.Check(packet) }}
 		tasks = append(tasks, runner.Task{ID: job.ID, DependsOn: job.Depends, Profile: a.Profile, Timeout: timeout, Run: func(child context.Context) error {
 			reason, err := e.dispatch(child, &w.call)
 			w.fatal = err

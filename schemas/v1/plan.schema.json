@@ -47,6 +47,11 @@
     "obligations": {"type": ["array", "null"], "items": {"$ref": "urn:taskcheck:v1:obligation"}, "maxItems": 50000},
     "work_types": {"type": ["array", "null"], "items": {"type": "string", "maxLength": 1048576}, "maxItems": 50000},
     "areas": {"type": ["array", "null"], "items": {"type": "string", "maxLength": 1048576}, "maxItems": 50000},
+    "profile_facts": {
+      "type": "object", "maxProperties": 128,
+      "propertyNames": {"pattern": "^[a-z][a-z_]{0,63}$"},
+      "additionalProperties": {"type": "array", "items": {"type": "string", "maxLength": 8192}, "maxItems": 50000, "uniqueItems": true}
+    },
     "review_questions": {"type": ["array", "null"], "items": {"$ref": "urn:taskcheck:v1:review_question"}, "maxItems": 50000},
     "routing_decisions": {"type": ["array", "null"], "items": {"$ref": "urn:taskcheck:v1:routing_decision"}, "maxItems": 50000},
     "risks": {"type": ["array", "null"], "items": {"type": "string", "maxLength": 1048576}, "maxItems": 50000},

@@ -1,9 +1,18 @@
 {
-  "business-analyst": "При составных требованиях сопоставь каждое действие с источником. Где осталось противоречие?",
-  "senior-developer": "При изменении кода проследи вызовы и регрессии. Какой путь нарушает инвариант?",
-  "backend-developer": "Для API и экспорта проследи вход, состояние и результат. Какие обработчики обходят условие?",
-  "frontend-developer": "Для клиентской логики проверь действия, запросы и повторное открытие. Что увидит пользователь?",
-  "qa-engineer": "Для изменения поведения предложи граничный и негативный сценарии. Что позволит их воспроизвести?",
-  "ux-designer": "Для визуальных требований сравни состояния экрана с эталоном. Какие размеры не проверены?",
-  "security-engineer": "При изменении прав проверь выдачу данных для разных ролей. Какой путь обходит проверку доступа?"
+  "business-analyst": "business-analyst.md",
+  "senior-developer": "senior-developer.md",
+  "backend-developer": "backend-developer.md",
+  "frontend-developer": "frontend-developer.md",
+  "qa-engineer": "qa-engineer.md",
+  "ux-designer": "ux-designer.md",
+  "security-engineer": "security-engineer.md",
+  "product-manager": "unsupported",
+  "architect": "unsupported",
+  "mobile-developer": "unsupported",
+  "devops-engineer": "unsupported",
+  "dba": "unsupported",
+  "sre": "unsupported",
+  "performance-engineer": "unsupported",
+  "technical-writer": "unsupported",
+  "devils-advocate": "unsupported"
 }

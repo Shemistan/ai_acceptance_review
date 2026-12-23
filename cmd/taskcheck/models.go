@@ -14,7 +14,6 @@ import (
 	"github.com/Shemistan/taskcheck/internal/providers"
 	"github.com/Shemistan/taskcheck/internal/providers/claudecode"
 	"github.com/Shemistan/taskcheck/internal/providers/codex"
-	"github.com/Shemistan/taskcheck/internal/routing"
 	"github.com/Shemistan/taskcheck/internal/runner"
 )
 
@@ -50,9 +49,8 @@ func preflight(ctx context.Context, c config.Config, p providers.Provider, diffO
 			return 2, providers.ErrIncompatible
 		}
 	}
-	if len(routing.Pool(ctx, c, p)) == 0 {
-		return 2, errors.New("incompatible: no permitted reviewer")
-	}
+	// Missing reviewers are recorded per question by Auto. Planning still
+	// requires a compatible, explicitly permitted service profile.
 	return 0, nil
 }
 

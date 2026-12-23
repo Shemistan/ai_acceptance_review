@@ -17,7 +17,13 @@
       "uniqueItems": true
     },
     "competency": {"type": "string", "maxLength": 1048576},
-    "role_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+    "question_ids": {"type": "array", "items": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"}, "maxItems": 50000, "uniqueItems": true},
+    "question": {"type": "string", "maxLength": 1048576},
+    "fact": {"type": "string", "maxLength": 1048576},
+    "origin": {"type": "string", "enum": ["model", "local", "check", "revision"]},
+    "reason_code": {"type": "string", "enum": ["irrelevant", "duplicate", "forbidden", "no_capability", "budget", "unavailable"]},
+    "gap_id": {"type": "string", "pattern": "^G-[a-z0-9]+$"},
+    "role_id": {"type": ["string", "null"], "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
     "profile_id": {"type": "string", "maxLength": 1048576},
     "criterion_ids": {
       "type": ["array", "null"],
@@ -28,7 +34,7 @@
     "risk": {"type": "string", "enum": ["low", "medium", "high", "critical"]},
     "required": {"type": "boolean"},
     "reason": {"type": "string", "maxLength": 1048576},
-    "decision": {"type": "string", "maxLength": 1048576},
+    "decision": {"type": "string", "enum": ["selected", "merged", "rejected", "covered_by_check", "missing"]},
     "scenario_ids": {
       "type": ["array", "null"],
       "items": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},

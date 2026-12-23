@@ -131,7 +131,7 @@ func (s *session) perform(ctx context.Context, a store.Action, saved app.Saved, 
 					return 2, errors.New("approval denied")
 				}
 			}
-			access := planner.Access{Checks: saved.Config.Checks, Rules: saved.Rules, Pool: routing.Pool(work, saved.Config, provider), Only: saved.Binding.Only, Required: saved.Binding.Required, Author: "uid:" + strconv.Itoa(os.Getuid()), Now: s.now(), Owner: confirmed}
+			access := planner.Access{Profiles: saved.Config.Profiles, Checks: saved.Config.Checks, Rules: saved.Rules, Pool: routing.Pool(work, saved.Config, provider), Only: saved.Binding.Only, Required: saved.Binding.Required, Author: "uid:" + strconv.Itoa(os.Getuid()), Now: s.now(), Owner: confirmed}
 			saved.Plan, err = planner.Revise(saved.Plan, "P-"+s.id(), *patch, access)
 			if err != nil {
 				return 2, err
@@ -213,7 +213,7 @@ func (s *session) perform(ctx context.Context, a store.Action, saved app.Saved, 
 func (s *session) printPlan(saved app.Saved, key string) (int, error) {
 	p := saved.Plan
 	summary := report.Summary{Request: key, State: "finished", Plan: p.ID, Type: p.ReviewType, Simulation: p.Simulation, Evaluation: p.Evaluation, Execution: "none", Freshness: "current", Gaps: len(p.Gaps)}
-	return s.write(saved.Binding.Git.Repo, "plan", p, report.Plan(p), summary, 0)
+	return s.write(saved.Binding.Git.Repo, "plan", p, explain(p), summary, 0)
 }
 func (s *session) show(ctx context.Context, id, key string, replay bool) (int, error) {
 	st, err := s.db.Load(ctx, id, key)

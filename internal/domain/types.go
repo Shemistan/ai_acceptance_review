@@ -88,20 +88,36 @@ func Missing(scope, id, code, reason, remedy string) Gap {
 	return Gap{"G-" + Digest([]string{scope, id, code})[:16], scope, []string{id}, true, code, reason, remedy}
 }
 
+type RoleOption struct {
+	Role     string   `json:"role_id"`
+	Profiles []string `json:"profiles"`
+}
 type Question struct {
-	ID          string   `json:"question_id"`
-	Obligations []string `json:"obligation_ids"`
-	Risks       []string `json:"risk_ids"`
-	Subject     string   `json:"subject_id"`
-	Competency  string   `json:"competency"`
-	Fact        string   `json:"fact"`
-	Question    string   `json:"question"`
-	Expected    string   `json:"expected"`
-	Required    bool     `json:"required"`
-	Reason      string   `json:"reason"`
+	Services       []string     `json:"service_ids,omitempty"`
+	ID             string       `json:"question_id"`
+	Obligations    []string     `json:"obligation_ids"`
+	Risks          []string     `json:"risk_ids"`
+	Subject        string       `json:"subject_id"`
+	Competency     string       `json:"competency"`
+	Fact           string       `json:"fact"`
+	Question       string       `json:"question"`
+	Expected       string       `json:"expected"`
+	Required       bool         `json:"required"`
+	Reason         string       `json:"reason"`
+	Risk           string       `json:"risk,omitempty"`
+	RequiredRole   string       `json:"required_role,omitempty"`
+	Independent    bool         `json:"independent,omitempty"`
+	Implementation bool         `json:"implementation,omitempty"`
+	Options        []RoleOption `json:"options"`
 }
 type Assignment struct {
 	Question    string   `json:"question_id"`
+	Questions   []string `json:"question_ids,omitempty"`
+	Text        string   `json:"question,omitempty"`
+	Fact        string   `json:"fact,omitempty"`
+	Origin      string   `json:"origin,omitempty"`
+	Code        string   `json:"reason_code,omitempty"`
+	Gap         string   `json:"gap_id,omitempty"`
 	Obligations []string `json:"obligation_ids"`
 	Risks       []string `json:"risk_ids"`
 	Competency  string   `json:"competency"`
@@ -116,6 +132,20 @@ type Assignment struct {
 	Evidence    []string `json:"evidence_required"`
 	Limitations []string `json:"limitations"`
 }
+
+// Measurements have no reviewer. The v1 wire format distinguishes null
+// from both a role ID and the literal string "null".
+func (a Assignment) MarshalJSON() ([]byte, error) {
+	type fields Assignment
+	if a.Role == "" {
+		return json.Marshal(struct {
+			fields
+			Role *string `json:"role_id"`
+		}{fields(a), nil})
+	}
+	return json.Marshal(fields(a))
+}
+
 type Scenario struct {
 	ID       string   `json:"scenario_id"`
 	Check    string   `json:"check_id"`
@@ -138,37 +168,38 @@ type Revision struct {
 	Changes []string  `json:"changes"`
 }
 type Plan struct {
-	Version     int                 `json:"schema_version"`
-	ID          string              `json:"plan_id"`
-	Parent      *string             `json:"parent_plan_id"`
-	Revision    int                 `json:"revision"`
-	Edit        *Revision           `json:"edit,omitempty"`
-	Budget      string              `json:"budget_id"`
-	Digest      string              `json:"input_digest"`
-	Mode        string              `json:"mode"`
-	ReviewType  string              `json:"review_type"`
-	Simulation  bool                `json:"simulation"`
-	Evaluation  bool                `json:"evaluation"`
-	Snapshot    string              `json:"snapshot_id"`
-	Subjects    []snapshot.Snapshot `json:"subjects"`
-	Discovery   discovery.Result    `json:"discovery"`
-	Sources     []source.Document   `json:"authority"`
-	Criteria    []Criterion         `json:"criteria"`
-	Audit       []Fragment          `json:"requirements_audit"`
-	Obligations []Obligation        `json:"obligations"`
-	Work        []string            `json:"work_types"`
-	Areas       []string            `json:"areas"`
-	Review      []Question          `json:"review_questions"`
-	Decisions   []Assignment        `json:"routing_decisions"`
-	Risks       []string            `json:"risks"`
-	Roles       []string            `json:"roles"`
-	Assignments []Assignment        `json:"assignments"`
-	Checks      []string            `json:"checks"`
-	Scenarios   []Scenario          `json:"scenarios"`
-	Questions   []string            `json:"questions"`
-	Gaps        []Gap               `json:"gaps"`
-	Limits      config.Limits       `json:"limits"`
-	Estimate    Usage               `json:"estimated_usage"`
+	Version      int                 `json:"schema_version"`
+	ID           string              `json:"plan_id"`
+	Parent       *string             `json:"parent_plan_id"`
+	Revision     int                 `json:"revision"`
+	Edit         *Revision           `json:"edit,omitempty"`
+	Budget       string              `json:"budget_id"`
+	Digest       string              `json:"input_digest"`
+	Mode         string              `json:"mode"`
+	ReviewType   string              `json:"review_type"`
+	Simulation   bool                `json:"simulation"`
+	Evaluation   bool                `json:"evaluation"`
+	Snapshot     string              `json:"snapshot_id"`
+	Subjects     []snapshot.Snapshot `json:"subjects"`
+	Discovery    discovery.Result    `json:"discovery"`
+	Sources      []source.Document   `json:"authority"`
+	Criteria     []Criterion         `json:"criteria"`
+	Audit        []Fragment          `json:"requirements_audit"`
+	Obligations  []Obligation        `json:"obligations"`
+	Work         []string            `json:"work_types"`
+	Areas        []string            `json:"areas"`
+	ProfileFacts map[string][]string `json:"profile_facts,omitempty"`
+	Review       []Question          `json:"review_questions"`
+	Decisions    []Assignment        `json:"routing_decisions"`
+	Risks        []string            `json:"risks"`
+	Roles        []string            `json:"roles"`
+	Assignments  []Assignment        `json:"assignments"`
+	Checks       []string            `json:"checks"`
+	Scenarios    []Scenario          `json:"scenarios"`
+	Questions    []string            `json:"questions"`
+	Gaps         []Gap               `json:"gaps"`
+	Limits       config.Limits       `json:"limits"`
+	Estimate     Usage               `json:"estimated_usage"`
 }
 type Job struct {
 	Tokens        *int     `json:"tokens,omitempty"`

@@ -1,6 +1,6 @@
 M1_TARGETS := test-contracts test-e2e demo
-M2_READY   := test-plugins test-discovery test-host-contracts test-oci-live test-browser-live
-M2_TARGETS := test-routing test-eval test-backend test-web test-fullstack test-sandbox
+M2_READY   := test-routing test-plugins test-discovery test-host-contracts test-oci-live test-browser-live
+M2_TARGETS := test-eval test-backend test-web test-fullstack test-sandbox
 
 .PHONY: test-live build test race vet fmt-check check $(M1_TARGETS) $(M2_READY) $(M2_TARGETS)
 
@@ -36,6 +36,9 @@ test-plugins:
 
 test-host-contracts:
 	go test -count=1 ./internal/hostplugin -run '^TestT(15_HostLaunch|44_|63_|64_)'
+
+test-routing:
+	go test -count=1 ./internal/routing ./internal/planner ./internal/app ./cmd/taskcheck -run '^Test(T(07|76|77|84)_|ContractPlanEdits)'
 
 test-discovery:
 	go test -count=1 ./internal/discovery ./internal/registry ./internal/scenario ./internal/openapi

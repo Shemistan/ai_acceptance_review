@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Shemistan/taskcheck/roles"
 )
 
 const (
@@ -148,6 +150,9 @@ func (o options) validate() error {
 				switch v {
 				case "requirements-extractor", "requirements-auditor", "planner", "skeptic", "arbiter":
 					return fmt.Errorf("--%s: служебная функция", k)
+				}
+				if _, ok := roles.Builtin[v]; !ok {
+					return fmt.Errorf("unsupported: --%s %s", k, v)
 				}
 			}
 			seen[v] = true

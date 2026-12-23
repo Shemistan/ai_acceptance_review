@@ -12,15 +12,19 @@ import (
 )
 
 type Packet struct {
-	Criteria     []domain.Criterion  `json:"criteria"`
-	Obligations  []domain.Obligation `json:"obligations"`
-	Questions    []domain.Question   `json:"review_questions"`
-	Profiles     []string            `json:"profiles"`
-	Checks       []string            `json:"allowed_checks"`
-	Paths        []string            `json:"changed_paths"`
-	Dependencies []string            `json:"dependencies"`
-	Limits       config.Limits       `json:"limits"`
-	Error        string              `json:"correction,omitempty"`
+	Work           []string            `json:"work_types"`
+	Areas          []string            `json:"areas"`
+	Facts          map[string][]string `json:"profile_facts"`
+	RequiredChecks []string            `json:"required_checks"`
+	Criteria       []domain.Criterion  `json:"criteria"`
+	Obligations    []domain.Obligation `json:"obligations"`
+	Questions      []domain.Question   `json:"review_questions"`
+	Profiles       []string            `json:"profiles"`
+	Checks         []string            `json:"allowed_checks"`
+	Paths          []string            `json:"changed_paths"`
+	Dependencies   []string            `json:"dependencies"`
+	Limits         config.Limits       `json:"limits"`
+	Error          string              `json:"correction,omitempty"`
 }
 
 func Rules(p *domain.Plan, facts policy.Conditions, project policy.Project) []policy.Rule {
@@ -41,11 +45,14 @@ func Prepare(p *domain.Plan, roles []string, rules []policy.Rule, opts config.Ch
 	if len(p.Discovery.Apps) == 1 {
 		service = p.Discovery.Apps[0]
 	}
-	p.Obligations = obligations.Build(p.Criteria, service, rules)
+	criteria := p.Criteria
+	if p.ReviewType == "code_review" {
+		criteria = nil
+	}
+	p.Obligations = obligations.Build(criteria, service, rules)
 	p.Gaps = slices.DeleteFunc(p.Gaps, func(g domain.Gap) bool { return g.Scope == "obligation" || g.Scope == "role" })
 	p.Checks = nil
 	for _, r := range rules {
-		roles = append(roles, r.Roles...)
 		p.Checks = append(p.Checks, r.Checks...)
 	}
 	for _, s := range p.Scenarios {
@@ -66,5 +73,5 @@ func Prepare(p *domain.Plan, roles []string, rules []policy.Rule, opts config.Ch
 		o.Gaps = append(o.Gaps, g.ID)
 		p.Gaps = append(p.Gaps, g)
 	}
-	routing.Questions(p, roles)
+	routing.Questions(p, roles, rules...)
 }

@@ -16,8 +16,24 @@
       "maxItems": 50000,
       "uniqueItems": true
     },
+    "service_ids": {"type": "array", "items": {"type": "string", "maxLength": 128}, "maxItems": 50000, "uniqueItems": true},
     "subject_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
     "competency": {"type": "string", "maxLength": 1048576},
+    "risk": {"type": "string", "enum": ["low", "medium", "high", "critical"]},
+    "required_role": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+    "independent": {"type": "boolean"},
+    "implementation": {"type": "boolean"},
+    "options": {
+      "type": ["array", "null"], "maxItems": 128,
+      "items": {
+        "type": "object",
+        "properties": {
+          "role_id": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,127}$"},
+          "profiles": {"type": "array", "items": {"type": "string", "maxLength": 128}, "minItems": 1, "maxItems": 512, "uniqueItems": true}
+        },
+        "required": ["role_id", "profiles"], "additionalProperties": false
+      }
+    },
     "fact": {"type": "string", "maxLength": 1048576},
     "question": {"type": "string", "maxLength": 1048576},
     "expected": {"type": "string", "maxLength": 1048576},

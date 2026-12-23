@@ -1,10 +1,12 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -282,17 +284,23 @@ func (e Engine) Build(ctx context.Context, req Request, b Binding) (Saved, error
 		}
 	}
 	p.Discovery = <-index
-	preliminary := preview(req, p.Discovery)
-	facts := preliminary.Facts
-	p.Areas, p.Work = domain.Sorted(facts.Areas), domain.Sorted(facts.WorkTypes)
-	if len(p.Work) == 0 {
-		p.Work = []string{"other"}
-	}
-	facts.WorkTypes = p.Work
+	facts := routing.Profile(&p)
 	rules := planner.Rules(&p, facts, req.Policy)
-	planner.Prepare(&p, preliminary.Roles, rules, req.Config.Checks)
+	planner.Prepare(&p, req.Roles, rules, req.Config.Checks)
 	pool := routing.Pool(ctx, e.Config, e.Provider)
-	packet := planner.Packet{Criteria: p.Criteria, Obligations: p.Obligations, Questions: p.Review, Profiles: pool, Paths: facts.Paths, Dependencies: p.Discovery.Dependencies, Limits: p.Limits}
+	routing.Offer(&p, pool, req.Only, e.Config.Profiles)
+	packet := planner.Packet{
+		Work: p.Work, Areas: p.Areas, Facts: p.ProfileFacts, RequiredChecks: p.Checks,
+		Criteria: p.Criteria, Obligations: p.Obligations, Questions: p.Review,
+		Paths: facts.Paths, Dependencies: p.Discovery.Dependencies, Limits: p.Limits,
+	}
+	for _, id := range pool {
+		if slices.ContainsFunc(p.Review, func(q domain.Question) bool {
+			return slices.ContainsFunc(q.Options, func(o domain.RoleOption) bool { return slices.Contains(o.Profiles, id) })
+		}) {
+			packet.Profiles = append(packet.Profiles, id)
+		}
+	}
 	if e.Config.Checks.Mode != "off" {
 		packet.Checks = e.Config.Checks.Allowed
 	}
@@ -309,9 +317,23 @@ func (e Engine) Build(ctx context.Context, req Request, b Binding) (Saved, error
 			}
 		}
 	}
+	// Preserve room for policy and owner assignments when retrying planning.
+	reserved := 0
+	for _, q := range p.Review {
+		if q.RequiredRole != "" && len(q.Options) > 0 {
+			reserved++
+		}
+	}
+	var partial routing.Response
 	for n := 1; n <= 2; n++ {
 		resp = routing.Response{}
-		c := call{job: e.newJob(fmt.Sprintf("plan-%d", n), "plan", "planner", req.Config.Orchestration.Orchestrator, deps, nil), payload: packet, instructions: prompts.Service["planner"], schema: "planner_response", dst: &resp, validate: func() error { return routing.Validate(p, resp, pool, packet.Checks) }}
+		c := call{job: e.newJob(fmt.Sprintf("plan-%d", n), "plan", "planner", req.Config.Orchestration.Orchestrator, deps, nil), payload: packet, instructions: prompts.Service["planner"], schema: "planner_response", dst: &resp, validate: func() error {
+			err := routing.Validate(p, resp, pool, packet.Checks)
+			if err == nil || errors.Is(err, routing.ErrIncomplete) {
+				partial = resp
+			}
+			return err
+		}}
 		reason, err := e.service(ctx, &c)
 		if err != nil {
 			return Saved{}, err
@@ -320,15 +342,22 @@ func (e Engine) Build(ctx context.Context, req Request, b Binding) (Saved, error
 			break
 		}
 		if n == 1 && strings.HasPrefix(reason, "invalid_output") {
-			packet.Error = reason
-			deps = []string{c.job.ID}
-			continue
+			usage, err := e.Ledger.Usage(context.WithoutCancel(ctx), e.Budget)
+			if err != nil {
+				return Saved{}, err
+			}
+			if usage.Remaining > reserved {
+				packet.Error = reason
+				deps = []string{c.job.ID}
+				continue
+			}
 		}
-		resp = routing.Response{}
+		resp = partial
 		p.Gaps = append(p.Gaps, domain.Missing("plan", "planner", "local_fallback", "Локальный план · "+reason, "Сверить назначения и охват"))
 		break
 	}
 	p.Scenarios = resp.Scenarios
+	slices.SortFunc(p.Scenarios, func(a, b domain.Scenario) int { return cmp.Compare(a.ID, b.ID) })
 	for _, s := range p.Scenarios {
 		p.Checks = append(p.Checks, s.Check)
 	}
@@ -338,8 +367,9 @@ func (e Engine) Build(ctx context.Context, req Request, b Binding) (Saved, error
 	if p.Estimate, err = e.Ledger.Usage(dbctx, e.Budget); err != nil {
 		return Saved{}, err
 	}
-	routing.Auto(&p, resp, pool, req.Only)
-	p.Digest = domain.Digest([]any{"inputs-v1", b, p.Snapshot, p.Sources, e.Config, req.Policy, p.Criteria, p.Audit, p.Obligations, p.Assignments, p.Scenarios, roles.Catalog, prompts.Service, prompts.Review})
+	routing.Offer(&p, pool, req.Only, e.Config.Profiles)
+	routing.Resources{Profiles: e.Config.Profiles}.Auto(&p, resp, pool, req.Only)
+	p.Digest = domain.Digest([]any{"inputs-v1", b, p.Snapshot, p.Sources, e.Config, req.Policy, p.Criteria, p.Audit, p.Obligations, p.Assignments, p.Scenarios, p.Review, p.ProfileFacts, roles.Builtin, prompts.Service, prompts.Review})
 	jobs, err := e.Ledger.Jobs(dbctx, e.Run)
 	// An invalid format consumes a call. A validated replacement satisfies
 	// the original purpose and leaves the failed attempt in the audit trail.
