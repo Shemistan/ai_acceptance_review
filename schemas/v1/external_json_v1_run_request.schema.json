@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:external_json_v1_run_request",
+  "type": "object",
+  "properties": {
+    "protocol_version": {"type": "integer", "const": 1},
+    "job_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+    "purpose": {"enum": ["extract", "audit", "plan", "review", "skeptic", "arbiter"]},
+    "model": {"type": "string", "minLength": 1, "maxLength": 4096},
+    "input": {"$ref": "urn:taskcheck:v1:invocation"},
+    "schema_id": {"enum": ["criteria", "requirements_audit", "planner_response", "review_result", "adjudication"]},
+    "schema": {"type": "object"},
+    "limits": {
+      "type": "object",
+      "properties": {
+        "max_input_bytes": {"type": "integer", "minimum": 1},
+        "max_output_bytes": {"type": "integer", "minimum": 1},
+        "timeout_ms": {"type": "integer", "minimum": 1}
+      },
+      "required": ["max_input_bytes", "max_output_bytes", "timeout_ms"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["protocol_version", "job_id", "purpose", "model", "input", "schema_id", "schema", "limits"],
+  "additionalProperties": false
+}

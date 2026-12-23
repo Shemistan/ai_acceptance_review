@@ -1,0 +1,12 @@
+version: 1
+subjects:
+  - id: contacts
+    repo: ./services/contacts
+    base: origin/main
+    head: feature/card
+    required: true
+  - id: exports
+    repo: ./services/exports
+    remote_id: exports-github
+    pr: 248
+    required: true

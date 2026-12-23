@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:external_json_v1_probe_request",
+  "type": "object",
+  "properties": {"protocol_version": {"type": "integer", "const": 1}},
+  "required": ["protocol_version"],
+  "additionalProperties": false
+}
