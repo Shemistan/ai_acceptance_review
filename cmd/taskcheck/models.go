@@ -94,6 +94,14 @@ func (o options) live(ctx context.Context, c config.Config, repo, id string, pro
 	client.transport = o.transport
 	p := c.Profiles[id]
 	if _, err := client.Probe(work, p); err != nil {
+		if errors.Is(err, providers.ErrAuth) && p.Auth == "cli" {
+			if dir, derr := providers.CLIHome(p.Adapter); derr == nil {
+				login := map[string]string{"claude-code": "CLAUDE_CONFIG_DIR=%q claude auth login", "codex-cli": "CODEX_HOME=%q codex login"}[p.Adapter]
+				if login != "" {
+					return 3, fmt.Errorf("live: %w; войдите один раз в чистый профиль TaskCheck: "+login, err, dir)
+				}
+			}
+		}
 		return 3, fmt.Errorf("live: %w", err)
 	}
 	req := providers.Invocation{Job: "doctor", Profile: id, Purpose: "review", Role: "senior-developer", Instructions: "Synthetic compatibility check. Return schema_version 1, empty candidates and limitations.", Data: json.RawMessage(`{"files":{}}`)}

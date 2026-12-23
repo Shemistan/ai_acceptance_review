@@ -83,7 +83,14 @@ func binaryHash(path string) (string, error) {
 	return fmt.Sprintf("%x", h.Sum(nil)), nil
 }
 
-func (c *CLI) command(path string) (runner.Command, func(), error) {
+// command prepares a child process in a fresh working directory outside the
+// project, with an empty temporary HOME. For auth: api the client config
+// directory is that empty HOME as well. For auth: cli the owner's sign-in is
+// the authorisation (§897), but the owner's working profile would carry global
+// AGENTS.md, sessions and connectors (§921). The child therefore uses a
+// dedicated clean client profile kept by TaskCheck, which the owner signs in
+// to once with the unmodified client; no token is copied (CLIHome).
+func (c *CLI) command(path string, p config.Profile) (runner.Command, func(), error) {
 	var zero runner.Command
 	dir, err := os.MkdirTemp("", "taskcheck-model-*")
 	if err != nil {
@@ -99,8 +106,16 @@ func (c *CLI) command(path string) (runner.Command, func(), error) {
 		cleanup()
 		return zero, nil, err
 	}
-	env := []string{"PATH=/usr/bin:/bin", "LC_ALL=C", "TASKCHECK_CHILD=1", "HOME=" + home, "TMPDIR=" + dir,
-		"CODEX_HOME=" + home, "CLAUDE_CONFIG_DIR=" + home, "DISABLE_TELEMETRY=1", "DISABLE_AUTOUPDATER=1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1"}
+	env := []string{"PATH=/usr/bin:/bin", "LC_ALL=C", "TASKCHECK_CHILD=1", "TMPDIR=" + dir,
+		"DISABLE_TELEMETRY=1", "DISABLE_AUTOUPDATER=1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1"}
+	profile := home
+	if p.Auth == "cli" {
+		if profile, err = CLIHome(p.Adapter); err != nil || !runner.Outside(c.Project, profile) {
+			cleanup()
+			return zero, nil, errors.Join(ErrAuth, err)
+		}
+	}
+	env = append(env, "HOME="+home, "CODEX_HOME="+profile, "CLAUDE_CONFIG_DIR="+profile)
 	if os.Getenv("CLAUDECODE") != "" {
 		env = append(env, "CLAUDECODE=1")
 	}
@@ -131,7 +146,7 @@ func (c *CLI) inspect(ctx context.Context, p config.Profile) (a admission) {
 	if a.digest, err = binaryHash(path); err != nil {
 		return
 	}
-	cmd, cleanup, err := c.command(path)
+	cmd, cleanup, err := c.command(path, p)
 	if err != nil {
 		a.err = err
 		return
@@ -249,7 +264,7 @@ func (c *CLI) Run(ctx context.Context, req Invocation) (Completion, error) {
 	if err != nil {
 		return Completion{}, err
 	}
-	cmd, cleanup, err := c.command(a.path)
+	cmd, cleanup, err := c.command(a.path, p)
 	if err != nil {
 		return Completion{}, err
 	}
@@ -291,4 +306,15 @@ func (c *CLI) Run(ctx context.Context, req Invocation) (Completion, error) {
 	}
 	reply.Result = result["result"]
 	return reply, nil
+}
+
+// CLIHome is the dedicated client profile for auth: cli of one adapter. It is
+// created empty with mode 0700; the owner signs in to it once, for example
+// CODEX_HOME=DIR codex login or CLAUDE_CONFIG_DIR=DIR claude auth login.
+func CLIHome(adapter string) (string, error) {
+	dir := filepath.Join(config.Dir(), "cli-home", adapter)
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return "", err
+	}
+	return dir, os.Chmod(dir, 0700)
 }
