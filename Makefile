@@ -17,11 +17,20 @@ vet:
 	go vet ./...
 
 fmt-check:
-	@files=$$(gofmt -l cmd internal schemas) || exit 1; \
+	@files=$$(gofmt -l cmd internal schemas roles prompts testdata/acceptance/contacts) || exit 1; \
 	if [ -n "$$files" ]; then echo "$$files"; exit 1; fi
 
 check: fmt-check vet test
 
-$(M1_TARGETS) $(M2_TARGETS):
-	@echo "unsupported: появится в $(if $(filter $@,$(M1_TARGETS)),M1,M2)" >&2
+test-contracts:
+	go test ./... -run 'Test(Contract|T(01|04|07|08|09|10|11|33|35|39|48|68)|ServiceCodes|CLIConflicts)'
+
+test-e2e:
+	go test ./cmd/taskcheck -run 'TestE2E'
+
+demo:
+	TASKCHECK_DEMO=1 go test -v -count=1 ./cmd/taskcheck -run '^TestE2E_T05_OutsideDiff$$'
+
+$(M2_TARGETS):
+	@echo "unsupported: появится в M2" >&2
 	@exit 2

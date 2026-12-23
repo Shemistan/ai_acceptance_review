@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:criterion",
+  "type": "object",
+  "properties": {
+    "criterion_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+    "source": {"$ref": "urn:taskcheck:v1:quote"},
+    "precondition_sources": {"type": "array", "items": {"$ref": "urn:taskcheck:v1:quote"}, "maxItems": 50000},
+    "given": {"type": "string", "maxLength": 1048576},
+    "when": {"type": "string", "maxLength": 1048576},
+    "then": {"type": "string", "maxLength": 1048576},
+    "surfaces": {
+      "type": "array",
+      "items": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+      "maxItems": 50000,
+      "uniqueItems": true,
+      "minItems": 1
+    },
+    "evidence_required": {
+      "type": "array",
+      "items": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+      "maxItems": 50000,
+      "uniqueItems": true,
+      "minItems": 1
+    },
+    "mandatory": {"type": "boolean"},
+    "question": {"type": "string", "maxLength": 1048576},
+    "status": {"type": "string", "maxLength": 1048576},
+    "excluded_until": {"type": ["string", "null"], "maxLength": 1048576}
+  },
+  "required": ["criterion_id", "source", "precondition_sources", "given", "when", "then", "surfaces", "evidence_required", "mandatory", "question"],
+  "additionalProperties": false
+}

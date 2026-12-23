@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:planner_response",
+  "type": "object",
+  "properties": {
+    "schema_version": {"type": "integer", "const": 1},
+    "assignments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "question_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+          "role_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+          "profile_id": {"type": "string", "maxLength": 1048576},
+          "risk": {"type": "string", "enum": ["low", "medium", "high", "critical"]},
+          "fact": {"type": "string", "maxLength": 1048576},
+          "reason": {"type": "string", "maxLength": 1048576}
+        },
+        "required": ["question_id", "role_id", "profile_id", "risk", "fact", "reason"],
+        "additionalProperties": false
+      },
+      "maxItems": 50000
+    },
+    "scenarios": {"type": "array", "items": {"$ref": "urn:taskcheck:v1:scenario"}, "maxItems": 50000}
+  },
+  "required": ["schema_version", "assignments", "scenarios"],
+  "additionalProperties": false
+}

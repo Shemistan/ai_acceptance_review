@@ -1,0 +1,179 @@
+// Package report renders only saved facts. It never contacts a provider.
+package report
+
+import (
+	"cmp"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/Shemistan/taskcheck/internal/domain"
+	"github.com/Shemistan/taskcheck/internal/findings"
+)
+
+type Summary struct {
+	Request    string `json:"request_id"`
+	Run        string `json:"run_id,omitempty"`
+	Plan       string `json:"plan_id,omitempty"`
+	State      string `json:"state"`
+	Type       string `json:"review_type"`
+	Simulation bool   `json:"simulation"`
+	Evaluation bool   `json:"evaluation"`
+	Execution  string `json:"execution"`
+	Verdict    string `json:"verdict"`
+	Complete   bool   `json:"complete"`
+	Stale      bool   `json:"stale"`
+	Freshness  string `json:"freshness"`
+	Findings   int    `json:"finding_count"`
+	Gaps       int    `json:"gap_count"`
+	Exit       int    `json:"exit_code"`
+	Open       string `json:"open,omitempty"`
+}
+
+func Host(r domain.Report) Summary {
+	v := Summary{Request: r.Request, Run: r.RunID, Plan: r.ID, State: r.State, Type: r.ReviewType, Simulation: r.Simulation, Evaluation: r.Evaluation, Execution: r.Execution, Verdict: r.Verdict, Complete: r.Complete, Stale: r.Stale, Freshness: r.Freshness, Findings: len(r.Findings), Gaps: len(r.Gaps), Exit: r.Exit}
+	if r.RunID != "" && r.State == "finished" && r.Verdict != "" {
+		v.Open = "taskcheck report " + r.RunID
+	}
+	return v
+}
+func Normalize(r domain.Report) domain.Report {
+	r.Jobs = slices.Clone(r.Jobs)
+	slices.SortFunc(r.Jobs, func(a, b domain.Job) int { return cmp.Or(cmp.Compare(a.ID, b.ID), cmp.Compare(a.Attempts, b.Attempts)) })
+	r.Findings = slices.Clone(r.Findings)
+	slices.SortFunc(r.Findings, findings.Compare)
+	r.Gaps = slices.Clone(r.Gaps)
+	slices.SortFunc(r.Gaps, func(a, b domain.Gap) int { return cmp.Compare(a.ID, b.ID) })
+	r.Limitations = domain.Sorted(r.Limitations)
+	r.Next = domain.Sorted(r.Next)
+	return r
+}
+func JSON(r domain.Report) ([]byte, error) { return json.Marshal(Normalize(r)) }
+
+func safe(s string) string {
+	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", "[", "&#91;", "]", "&#93;", "`", "&#96;", "\n", " ", "\r", " ", "\x1b", "").Replace(s)
+}
+func header(p domain.Plan) string {
+	return fmt.Sprintf("simulation=%t · evaluation=%t", p.Simulation, p.Evaluation)
+}
+func Plan(p domain.Plan) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "# План %s · %s\n\n", p.ID, header(p))
+	fmt.Fprintf(&b, "Редакция %d. Потрачено %d из %d вызовов, осталось %d. На ревью запланировано %d.\n", p.Revision, p.Estimate.Calls, p.Estimate.Max, p.Estimate.Remaining, p.Estimate.Planned)
+	if p.Edit != nil {
+		fmt.Fprintf(&b, "Изменения от %s · %s · %s\n", safe(p.Edit.Author), p.Edit.Time.UTC(), safe(p.Edit.Reason))
+		for _, change := range p.Edit.Changes {
+			fmt.Fprintf(&b, "- %s\n", safe(change))
+		}
+	}
+	details(&b, p)
+	return b.String()
+}
+func details(b *strings.Builder, p domain.Plan) {
+	if p.ReviewType == "code_review" {
+		fmt.Fprintln(b, "Соответствие задаче не оценивалось.")
+	}
+	fmt.Fprintf(b, "\n## Снимок %s\n", p.Snapshot)
+	for _, s := range p.Subjects {
+		fmt.Fprintf(b, "main · %s · база %s · общая база %s · head %s\n", s.Scope, s.BaseSHA, s.MergeBaseSHA, s.HeadSHA)
+		for _, name := range s.Outside {
+			fmt.Fprintf(b, "- Вне области %s\n", safe(name))
+		}
+	}
+	for _, unit := range p.Discovery.Units {
+		fmt.Fprintf(b, "- %s · %s · %s\n", unit.Service, unit.Stack, safe(unit.Root))
+	}
+	fmt.Fprintln(b, "\n## Требования и обязательства")
+	for _, s := range p.Sources {
+		fmt.Fprintf(b, "- %s · %s · %s · %s\n", s.ID, s.Purpose, s.Authority, s.Digest)
+	}
+	for _, c := range p.Criteria {
+		fmt.Fprintf(b, "- **%s** %s · %s, строки %d–%d · «%s» → %s\n", c.ID, c.Status, c.Source.ID, c.Source.StartLine, c.Source.EndLine, safe(c.Source.Text), safe(c.Then))
+		if c.Question != "" {
+			fmt.Fprintf(b, "  - %s\n", safe(c.Question))
+		}
+	}
+	for _, o := range p.Obligations {
+		fmt.Fprintf(b, "- %s · %s%s · %s · %s · %s\n", o.ID, o.Criterion, o.Policy, safe(o.Surface), safe(o.Effect), o.Status)
+	}
+	for _, s := range p.Scenarios {
+		fmt.Fprintf(b, "- %s · %s · %s · не исполнен\n", s.ID, s.Check, strings.Join(s.Criteria, ", "))
+	}
+	fmt.Fprintln(b, "\n## Назначения Auto")
+	for _, a := range p.Decisions {
+		fmt.Fprintf(b, "- %s · %s · %s · %s\n", a.Role, a.Profile, a.Decision, safe(a.Reason))
+	}
+	for _, q := range p.Review {
+		fmt.Fprintf(b, "- %s · %s\n", q.ID, safe(q.Question))
+	}
+	if len(p.Gaps) > 0 {
+		fmt.Fprintln(b, "\n## Пробелы")
+	}
+	for _, g := range p.Gaps {
+		fmt.Fprintf(b, "- %s · %s · %s · %s\n", g.Code, safe(strings.Join(g.Related, ", ")), safe(g.Reason), safe(g.Remedy))
+	}
+	if len(p.Questions) > 0 {
+		fmt.Fprintln(b, "\n## Вопросы владельцу")
+	}
+	for _, v := range p.Questions {
+		fmt.Fprintf(b, "- %s\n", safe(v))
+	}
+}
+func Markdown(raw domain.Report) string {
+	r := Normalize(raw)
+	var b strings.Builder
+	fmt.Fprintf(&b, "# %s · %s · %s\n\n", r.Verdict, header(r.Plan), r.Execution)
+	fmt.Fprintf(&b, "Код %d · complete=%t · freshness=%s · stale=%t · запуск %s\n\n", r.Exit, r.Complete, r.Freshness, r.Stale, r.RunID)
+	if r.Simulation || r.Evaluation {
+		fmt.Fprintln(&b, "Использовать для слияния нельзя.")
+	}
+	c := r.Coverage
+	ratio := "нет данных"
+	if c.PassedRatio != nil {
+		ratio = fmt.Sprintf("%d/%d", c.ByStatus["passed"], c.Applicable)
+	}
+	fmt.Fprintf(&b, "Пройдено требований — %s. Нарушено — %d. Ревью завершили %d/%d. Пробелов — %d.\n", ratio, c.ByStatus["failed"], c.Completed, c.Total, len(r.Gaps))
+	for _, v := range r.Criteria {
+		if v.Status != "passed" && v.Status != "not_applicable" {
+			fmt.Fprintf(&b, "- %s · %s · %s\n", v.ID, v.Status, safe(v.Then))
+		}
+	}
+	if len(r.Next) > 0 {
+		fmt.Fprintf(&b, "\nСледующий шаг — %s.\n", safe(r.Next[0]))
+	}
+	details(&b, r.Plan)
+	if len(r.Findings) > 0 {
+		fmt.Fprintln(&b, "\n## Замечания и спорные выводы")
+	}
+	for _, f := range r.Findings {
+		if f.Status == "refuted" {
+			continue
+		}
+		fmt.Fprintf(&b, "- %s · %s · %s · %s · %s · %s:%d · %s\n", f.ID, f.Status, f.Severity, f.Origin, safe(f.Title), safe(f.Location.Path), f.Location.Line, strings.Join(f.Basis, ", "))
+		fmt.Fprintf(&b, "  - Ожидалось %s. Наблюдение %s. Шаги — %s. %s\n", safe(f.Expected), safe(f.Actual), safe(strings.Join(f.Reproduce, " → ")), safe(f.Suggestion))
+	}
+	fmt.Fprintf(&b, "\n## Задания и расходы\n\n%s — %s. Вызовов %d/%d, проверок исполнено %d. Цена неизвестна.\n", r.Started.UTC(), r.Finished.UTC(), r.Usage.Calls, r.Usage.Max, r.Usage.Checks)
+	for _, j := range r.Jobs {
+		fmt.Fprintf(&b, "- %s · %s · %s → %s · %s · %s · %d выз. %s\n", j.ID, j.Role, j.Requested, j.Profile, safe(j.Model), j.Status, j.Usage, safe(j.Error))
+	}
+	for _, v := range r.Limitations {
+		fmt.Fprintf(&b, "- %s\n", safe(v))
+	}
+	return b.String()
+}
+func Artifacts(r domain.Report, original domain.Plan) (map[string][]byte, error) {
+	data := map[string]any{"manifest.json": r.Run, "discovery.json": r.Discovery, "obligations.json": r.Obligations, "routing.json": r.Decisions, "plan.json": original, "criteria.json": r.Criteria, "scenarios.json": r.Scenarios, "observations.json": r.Observations, "report.json": Normalize(r)}
+	for _, j := range r.Jobs {
+		data["jobs/"+j.ID+".json"] = j
+	}
+	files := map[string][]byte{"report.md": []byte(Markdown(r))}
+	for name, v := range data {
+		raw, err := json.Marshal(v)
+		if err != nil {
+			return nil, err
+		}
+		files[name] = append(raw, '\n')
+	}
+	return files, nil
+}

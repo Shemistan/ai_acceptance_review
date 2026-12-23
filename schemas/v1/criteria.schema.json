@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:criteria",
+  "type": "object",
+  "properties": {
+    "schema_version": {"type": "integer", "const": 1},
+    "criteria": {"type": "array", "items": {"$ref": "urn:taskcheck:v1:criterion"}, "maxItems": 50000}
+  },
+  "required": ["schema_version", "criteria"],
+  "additionalProperties": false
+}

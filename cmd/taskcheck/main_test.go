@@ -104,10 +104,10 @@ func TestCLIConflicts(t *testing.T) {
 func TestCLICommands(t *testing.T) {
 	for _, line := range []string{
 		"init", "init --service --repo . --out draft", "service approve --file draft", "service validate --file draft", "service probe --id x",
-		"requirements approve --task t", "profiles list", "configure", "doctor --live lead",
-		"plan --revise P --patch file", "plan --task t --explain", "review --plan P", "review --jira APP-312 --pr 248 --mode hybrid --checks sandbox",
+		"profiles list", "configure", "doctor --live lead",
+		"plan --task t --explain", "review --jira APP-312 --pr 248 --mode hybrid --checks sandbox",
 		"review --task t --bundle b", "review --diff-only --head HEAD --base main", "review --task - --scope staged --mode matrix --orchestrator lead --reviewers a,b --max-parallel 3",
-		"status R --format json", "status --request-id action-1", "report R --format fix-prompt --finding F-003", "cancel R", "resume R --retry-unknown",
+		"report R --format fix-prompt --finding F-003", "resume R --retry-unknown",
 		"recheck R --head HEAD --full", "eval --suite s --live", "feedback R F-003 --decision false-positive --reason x", "feedback R --assertion id --decision wrong-scenario --reason x",
 		"stats --by role,profile", "memory list", "memory approve X", "memory forget X", "purge --run R",
 	} {

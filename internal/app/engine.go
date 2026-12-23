@@ -1,0 +1,332 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/Shemistan/taskcheck/internal/config"
+	"github.com/Shemistan/taskcheck/internal/criteria"
+	"github.com/Shemistan/taskcheck/internal/discovery"
+	"github.com/Shemistan/taskcheck/internal/domain"
+	"github.com/Shemistan/taskcheck/internal/planner"
+	"github.com/Shemistan/taskcheck/internal/policy"
+	"github.com/Shemistan/taskcheck/internal/providers"
+	"github.com/Shemistan/taskcheck/internal/routing"
+	"github.com/Shemistan/taskcheck/internal/snapshot"
+	"github.com/Shemistan/taskcheck/internal/source"
+	"github.com/Shemistan/taskcheck/internal/store"
+	"github.com/Shemistan/taskcheck/prompts"
+	"github.com/Shemistan/taskcheck/roles"
+	"github.com/Shemistan/taskcheck/schemas/v1"
+)
+
+type Ledger interface {
+	Job(context.Context, string, string, domain.Job) error
+	Stage(context.Context, string, string, any) error
+	Jobs(context.Context, string) ([]domain.Job, error)
+	Usage(context.Context, string) (domain.Usage, error)
+	SetState(context.Context, string, string, []byte) error
+}
+
+type Engine struct {
+	Ledger              Ledger
+	Provider            providers.Provider
+	Now                 func() time.Time
+	Run, PlanID, Budget string
+	Config              config.Config
+	Freshness           func() string
+}
+type Binding struct {
+	Git                                          snapshot.Options
+	ConfigPath, SettingsHash, DemoPath, DemoHash string
+	Refs                                         []string
+	SourceHashes                                 []string
+	Approvals                                    []string
+	Required, Only                               []string
+}
+type Saved struct {
+	Plan         domain.Plan
+	Binding      Binding
+	Config       config.Config
+	Rules        []policy.Rule
+	PlanningJobs []domain.Job
+}
+type call struct {
+	job                  domain.Job
+	payload              any
+	instructions, schema string
+	dst                  any
+	validate             func() error
+}
+
+func (e Engine) newJob(id, purpose, role, profile string, deps, criteria []string) domain.Job {
+	return domain.Job{ID: id, Purpose: purpose, Role: role, Requested: profile, Profile: profile, Model: e.Config.Profiles[profile].Model, Criteria: criteria, Subjects: []string{"main"}, Depends: deps, Required: true, Status: "queued", Attempts: 1}
+}
+
+// dispatch distinguishes an unusable completion (a product gap) from a
+// persistence failure (the coordinator cannot safely continue).
+func (e Engine) dispatch(ctx context.Context, c *call) (string, error) {
+	j := &c.job
+	raw, err := json.Marshal(c.payload)
+	if err != nil {
+		return "", err
+	}
+	req := providers.Invocation{Job: j.ID, Purpose: j.Purpose, Role: j.Role, Profile: j.Profile, Instructions: c.instructions, Data: raw}
+	packet, err := json.Marshal(req)
+	if err != nil {
+		return "", err
+	}
+	if err = schemas.Validate("invocation", packet); err != nil {
+		return "", err
+	}
+	if len(packet) > e.Config.Limits.InputBytes {
+		return "input_limit", nil
+	}
+	if !routing.Compatible(ctx, e.Config, e.Provider, j.Profile) {
+		return "incompatible", nil
+	}
+	if ctx.Err() != nil {
+		return "cancelled", nil
+	}
+	j.Status = "running"
+	j.Usage = 1
+	if err = e.Ledger.Job(context.WithoutCancel(ctx), e.Run, e.Budget, *j); err != nil {
+		j.Usage = 0
+		if errors.Is(err, store.ErrBudget) {
+			return "budget", nil
+		}
+		return "", err
+	}
+	completion, err := e.Provider.Run(ctx, req)
+	if ctx.Err() != nil {
+		return "timeout", nil
+	}
+	if err != nil {
+		return "unavailable", nil
+	}
+	if len(completion.Result) > e.Config.Limits.OutputBytes || schemas.Decode(completion.Result, c.dst) != nil || schemas.Validate(c.schema, completion.Result) != nil {
+		return "invalid_output: " + c.schema, nil
+	}
+	if c.validate != nil {
+		if err = c.validate(); err != nil {
+			return "invalid_output: " + err.Error(), nil
+		}
+	}
+	return "", nil
+}
+func (e Engine) service(ctx context.Context, c *call) (string, error) {
+	dbctx := context.WithoutCancel(ctx)
+	if err := e.Ledger.Job(dbctx, e.Run, e.Budget, c.job); err != nil {
+		return "", err
+	}
+	timeout, _ := time.ParseDuration(e.Config.Limits.JobTimeout)
+	child, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	reason, err := e.dispatch(child, c)
+	if err != nil {
+		return "", err
+	}
+	if reason == "" {
+		if err = e.Ledger.Stage(dbctx, e.Run, c.job.ID, c.dst); err != nil {
+			return "", err
+		}
+	}
+	c.job.Status = "succeeded"
+	if reason != "" {
+		c.job.Status = "failed"
+		if c.job.Usage == 0 {
+			c.job.Status = "skipped"
+		}
+		if errors.Is(child.Err(), context.DeadlineExceeded) {
+			c.job.Status = "timed_out"
+		}
+		c.job.Error = reason
+	}
+	return reason, e.Ledger.Job(dbctx, e.Run, e.Budget, c.job)
+}
+
+func (e Engine) extract(ctx context.Context, p *domain.Plan, docs []source.Document) error {
+	packet := criteria.Blind(docs)
+	o := e.Config.Orchestration
+	extractor, auditor := o.Extractor, o.Auditor
+	if extractor == "" {
+		extractor = o.Orchestrator
+	}
+	if auditor == "" {
+		auditor = o.Orchestrator
+	}
+	var prev []string
+	var issues []string
+	for round := 1; round <= 2; round++ {
+		var draft criteria.Extraction
+		ec := call{job: e.newJob(fmt.Sprintf("extract-%d", round), "extract", "requirements-extractor", extractor, prev, nil), payload: packet, instructions: prompts.Service["requirements-extractor"], schema: "criteria", dst: &draft, validate: func() error { return packet.CheckDraft(draft.Criteria) }}
+		reason, err := e.service(ctx, &ec)
+		if err != nil {
+			return err
+		}
+		if reason != "" {
+			issues = append(issues, reason)
+			if !strings.HasPrefix(reason, "invalid_output") {
+				break
+			}
+			prev = []string{ec.job.ID}
+			continue
+		}
+		p.Criteria = draft.Criteria
+		p.Audit = nil
+		auditPacket := criteria.Blind(docs)
+		auditPacket.Draft = draft.Criteria
+		var audit criteria.Audit
+		var questions []string
+		ac := call{job: e.newJob(fmt.Sprintf("audit-%d", round), "audit", "requirements-auditor", auditor, []string{ec.job.ID}, nil), payload: auditPacket, instructions: prompts.Service["requirements-auditor"], schema: "requirements_audit", dst: &audit, validate: func() error {
+			var err error
+			questions, err = auditPacket.CheckAudit(audit)
+			return err
+		}}
+		reason, err = e.service(ctx, &ac)
+		if err != nil {
+			return err
+		}
+		if reason != "" {
+			issues = append(issues, reason)
+			break
+		}
+		p.Audit = audit.Fragments
+		for _, f := range p.Audit {
+			if f.Decision == "ambiguous" {
+				for i := range p.Criteria {
+					if p.Criteria[i].ID == f.Criterion {
+						p.Criteria[i].Question = f.Reason
+					}
+				}
+			}
+		}
+		issues = questions
+		if len(issues) == 0 {
+			break
+		}
+		packet.Correction = audit.Fragments
+		prev = []string{ac.job.ID}
+	}
+	if len(issues) > 0 {
+		p.Questions = append(p.Questions, issues...)
+		for _, t := range packet.Targets {
+			p.Questions = append(p.Questions, t.ID+" — уточните условия: "+t.Text)
+		}
+		p.Gaps = append(p.Gaps, domain.Missing("requirements", "audit", "incomplete_audit", "Сверка требований не завершена", "Уточнить спорные фрагменты"))
+	}
+	for _, c := range p.Criteria {
+		if c.Question != "" {
+			p.Questions = append(p.Questions, c.ID+" — "+c.Question)
+		}
+	}
+	return nil
+}
+func (e Engine) Build(ctx context.Context, req Request, b Binding) (Saved, error) {
+	p := domain.Plan{ID: e.PlanID, Version: 1, Revision: 1, Budget: e.Budget, Mode: "auto", Simulation: true, ReviewType: "acceptance", Snapshot: req.Snapshot.ID, Subjects: []snapshot.Snapshot{*req.Snapshot}, Sources: req.Sources, Limits: req.Config.Limits}
+	if req.DiffOnly {
+		p.ReviewType = "code_review"
+	}
+	for i, d := range req.Sources {
+		if d.Purpose != "target" {
+			if d.Digest == "" {
+				g := domain.Missing("source", d.ID, "context_unavailable", "Справочный документ отсутствует", "Уточнить путь, если нужен контекст")
+				g.Required = false
+				p.Gaps = append(p.Gaps, g)
+			}
+			continue
+		}
+		if d.Authority == "candidate_unapproved" || d.Authority == "unknown" {
+			p.Gaps = append(p.Gaps, domain.Missing("source", d.ID, "requirements_untrusted", "Нет подтверждённой версии требований", "Утвердить текст и хеш в доверенном терминале"))
+		}
+		if i < len(b.SourceHashes) && d.Digest != b.SourceHashes[i] {
+			g := domain.Missing("source", d.ID, "approved_revision_used", "Версия кандидата "+b.SourceHashes[i]+" отличается от утверждённой "+d.Digest, "Сверить изменения с владельцем")
+			g.Required = false
+			p.Gaps = append(p.Gaps, g)
+		}
+	}
+	index := make(chan discovery.Result, 1)
+	go func() { index <- discovery.Index(*req.Snapshot) }()
+	if !req.DiffOnly {
+		if err := e.extract(ctx, &p, req.Sources); err != nil {
+			return Saved{}, err
+		}
+	}
+	p.Discovery = <-index
+	preliminary := preview(req, p.Discovery)
+	facts := preliminary.Facts
+	p.Areas, p.Work = domain.Sorted(facts.Areas), domain.Sorted(facts.WorkTypes)
+	if len(p.Work) == 0 {
+		p.Work = []string{"other"}
+	}
+	facts.WorkTypes = p.Work
+	rules := planner.Rules(&p, facts, req.Policy)
+	planner.Prepare(&p, preliminary.Roles, rules, req.Config.Checks)
+	pool := routing.Pool(ctx, e.Config, e.Provider)
+	packet := planner.Packet{Criteria: p.Criteria, Obligations: p.Obligations, Questions: p.Review, Profiles: pool, Paths: facts.Paths, Dependencies: p.Discovery.Dependencies, Limits: p.Limits}
+	if e.Config.Checks.Mode != "off" {
+		packet.Checks = e.Config.Checks.Allowed
+	}
+	var resp routing.Response
+	var deps []string
+	if !req.DiffOnly {
+		stages, err := e.Ledger.Jobs(context.WithoutCancel(ctx), e.Run)
+		if err != nil {
+			return Saved{}, err
+		}
+		for _, j := range stages {
+			if j.Purpose == "audit" {
+				deps = []string{j.ID}
+			}
+		}
+	}
+	for n := 1; n <= 2; n++ {
+		resp = routing.Response{}
+		c := call{job: e.newJob(fmt.Sprintf("plan-%d", n), "plan", "planner", req.Config.Orchestration.Orchestrator, deps, nil), payload: packet, instructions: prompts.Service["planner"], schema: "planner_response", dst: &resp, validate: func() error { return routing.Validate(p, resp, pool, packet.Checks) }}
+		reason, err := e.service(ctx, &c)
+		if err != nil {
+			return Saved{}, err
+		}
+		if reason == "" {
+			break
+		}
+		if n == 1 && strings.HasPrefix(reason, "invalid_output") {
+			packet.Error = reason
+			deps = []string{c.job.ID}
+			continue
+		}
+		resp = routing.Response{}
+		p.Gaps = append(p.Gaps, domain.Missing("plan", "planner", "local_fallback", "Локальный план · "+reason, "Сверить назначения и охват"))
+		break
+	}
+	p.Scenarios = resp.Scenarios
+	for _, s := range p.Scenarios {
+		p.Checks = append(p.Checks, s.Check)
+	}
+	p.Checks = domain.Sorted(p.Checks)
+	var err error
+	dbctx := context.WithoutCancel(ctx)
+	if p.Estimate, err = e.Ledger.Usage(dbctx, e.Budget); err != nil {
+		return Saved{}, err
+	}
+	routing.Auto(&p, resp, pool, req.Only)
+	p.Digest = domain.Digest([]any{"inputs-v1", b, p.Snapshot, p.Sources, e.Config, req.Policy, p.Criteria, p.Audit, p.Obligations, p.Assignments, p.Scenarios, roles.Catalog, prompts.Service, prompts.Review})
+	jobs, err := e.Ledger.Jobs(dbctx, e.Run)
+	// An invalid format consumes a call. A validated replacement satisfies
+	// the original purpose and leaves the failed attempt in the audit trail.
+	for i, j := range jobs {
+		if j.Status != "failed" || !strings.HasPrefix(j.Error, "invalid_output") {
+			continue
+		}
+		for _, replacement := range jobs {
+			if replacement.Purpose == j.Purpose && replacement.Status == "succeeded" {
+				jobs[i].Required = false
+			}
+		}
+	}
+	return Saved{p, b, e.Config, rules, jobs}, err
+}

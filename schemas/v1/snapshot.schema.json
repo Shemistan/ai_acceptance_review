@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:snapshot",
+  "type": "object",
+  "properties": {
+    "snapshot_id": {"type": "string", "maxLength": 1048576},
+    "scope": {"type": "string", "maxLength": 1048576},
+    "base_sha": {"type": "string", "maxLength": 1048576},
+    "merge_base_sha": {"type": "string", "maxLength": 1048576},
+    "head_sha": {"type": "string", "maxLength": 1048576},
+    "files": {
+      "type": ["array", "null"],
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {"type": "string", "maxLength": 1048576},
+          "mode": {"type": "string", "maxLength": 1048576},
+          "oid": {"type": "string", "maxLength": 1048576},
+          "size": {"type": "integer"},
+          "binary": {"type": "boolean"},
+          "omitted": {"type": "string", "maxLength": 1048576}
+        },
+        "required": ["path", "mode", "oid", "size"],
+        "additionalProperties": false
+      },
+      "maxItems": 50000
+    },
+    "changes": {
+      "type": ["array", "null"],
+      "items": {
+        "type": "object",
+        "properties": {
+          "status": {"type": "string", "maxLength": 1048576},
+          "path": {"type": "string", "maxLength": 1048576},
+          "old_path": {"type": "string", "maxLength": 1048576}
+        },
+        "required": ["status", "path"],
+        "additionalProperties": false
+      },
+      "maxItems": 50000
+    },
+    "outside": {"type": ["array", "null"], "items": {"type": "string", "maxLength": 1048576}, "maxItems": 50000}
+  },
+  "required": ["snapshot_id", "scope", "base_sha", "merge_base_sha", "head_sha", "files", "changes", "outside"],
+  "additionalProperties": false
+}

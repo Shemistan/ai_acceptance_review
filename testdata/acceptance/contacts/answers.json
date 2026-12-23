@@ -1,0 +1,231 @@
+{
+  "requirements-extractor": [
+    {
+      "schema_version": 1,
+      "criteria": [
+        {
+          "criterion_id": "AC-01",
+          "source": {
+            "id": "T1",
+            "start_byte": 132,
+            "end_byte": 195,
+            "start_line": 3,
+            "end_line": 3,
+            "quote": "Скрыть номер на странице карточки."
+          },
+          "precondition_sources": [
+            {
+              "id": "T1",
+              "start_byte": 0,
+              "end_byte": 7,
+              "start_line": 1,
+              "end_line": 1,
+              "quote": "APP-312"
+            },
+            {
+              "id": "T1",
+              "start_byte": 8,
+              "end_byte": 131,
+              "start_line": 2,
+              "end_line": 2,
+              "quote": "Пользователь viewer не имеет права получать исходный телефон клиента."
+            }
+          ],
+          "given": "viewer",
+          "when": "Открывает карточку",
+          "then": "Исходный телефон недоступен в карточке и API",
+          "surfaces": [
+            "http_html",
+            "http_json"
+          ],
+          "evidence_required": [
+            "behavior"
+          ],
+          "mandatory": true,
+          "question": ""
+        },
+        {
+          "criterion_id": "AC-02",
+          "source": {
+            "id": "T1",
+            "start_byte": 196,
+            "end_byte": 244,
+            "start_line": 4,
+            "end_line": 4,
+            "quote": "Скрыть номер в CSV-выгрузке."
+          },
+          "precondition_sources": [
+            {
+              "id": "T1",
+              "start_byte": 0,
+              "end_byte": 7,
+              "start_line": 1,
+              "end_line": 1,
+              "quote": "APP-312"
+            },
+            {
+              "id": "T1",
+              "start_byte": 8,
+              "end_byte": 131,
+              "start_line": 2,
+              "end_line": 2,
+              "quote": "Пользователь viewer не имеет права получать исходный телефон клиента."
+            }
+          ],
+          "given": "viewer",
+          "when": "Выгружает CSV",
+          "then": "Исходный телефон недоступен в CSV",
+          "surfaces": [
+            "http_csv"
+          ],
+          "evidence_required": [
+            "behavior"
+          ],
+          "mandatory": true,
+          "question": ""
+        }
+      ]
+    }
+  ],
+  "requirements-auditor": [
+    {
+      "schema_version": 1,
+      "fragments": [
+        {
+          "source": {
+            "id": "T1",
+            "start_byte": 0,
+            "end_byte": 7,
+            "start_line": 1,
+            "end_line": 1,
+            "quote": "APP-312"
+          },
+          "criterion_id": "AC-01",
+          "decision": "mapped",
+          "reason": "Предусловие"
+        },
+        {
+          "source": {
+            "id": "T1",
+            "start_byte": 8,
+            "end_byte": 131,
+            "start_line": 2,
+            "end_line": 2,
+            "quote": "Пользователь viewer не имеет права получать исходный телефон клиента."
+          },
+          "criterion_id": "AC-01",
+          "decision": "mapped",
+          "reason": "Предусловие"
+        },
+        {
+          "source": {
+            "id": "T1",
+            "start_byte": 132,
+            "end_byte": 195,
+            "start_line": 3,
+            "end_line": 3,
+            "quote": "Скрыть номер на странице карточки."
+          },
+          "criterion_id": "AC-01",
+          "decision": "mapped",
+          "reason": "Отдельное действие"
+        },
+        {
+          "source": {
+            "id": "T1",
+            "start_byte": 196,
+            "end_byte": 244,
+            "start_line": 4,
+            "end_line": 4,
+            "quote": "Скрыть номер в CSV-выгрузке."
+          },
+          "criterion_id": "AC-02",
+          "decision": "mapped",
+          "reason": "Отдельное действие"
+        }
+      ]
+    }
+  ],
+  "planner": [
+    {
+      "schema_version": 1,
+      "assignments": [
+        {
+          "question_id": "Q-backend-developer",
+          "role_id": "backend-developer",
+          "profile_id": "solo",
+          "risk": "high",
+          "fact": "AC-01@http_html, AC-01@http_json, AC-02@http_csv, preserve-access@check",
+          "reason": "Сравнить обработчики карточки и выгрузки. Профиль поддерживает структурированный текст."
+        },
+        {
+          "question_id": "Q-security-engineer",
+          "role_id": "security-engineer",
+          "profile_id": "solo",
+          "risk": "high",
+          "fact": "AC-01@http_html, AC-01@http_json, AC-02@http_csv, preserve-access@check",
+          "reason": "Проверить права viewer на обоих путях. Разрешённый текстовый профиль."
+        }
+      ],
+      "scenarios": [
+        {
+          "scenario_id": "viewer-card",
+          "check_id": "card-viewer",
+          "criterion_ids": [
+            "AC-01"
+          ],
+          "subject_id": "main"
+        },
+        {
+          "scenario_id": "viewer-export",
+          "check_id": "csv-viewer",
+          "criterion_ids": [
+            "AC-02"
+          ],
+          "subject_id": "main"
+        }
+      ]
+    }
+  ],
+  "backend-developer": [
+    {
+      "schema_version": 1,
+      "candidates": [
+        {
+          "title": "Проверьте передачу исходного значения в CSV",
+          "cause": "export returns phone",
+          "condition": "viewer CSV",
+          "severity": "high",
+          "criterion_ids": [
+            "AC-02"
+          ],
+          "expected": "Телефон скрыт",
+          "actual": "Экспортёр возвращает поле без видимой проверки роли",
+          "reproduce": [
+            "Открыть экспорт от лица viewer",
+            "Проверить поле phone"
+          ],
+          "evidence_ids": [],
+          "location": {
+            "subject_id": "main",
+            "side": "head",
+            "path": "csv.go",
+            "line": 5,
+            "symbol": "export"
+          },
+          "suggestion": "Проверить фактическую строку CSV"
+        }
+      ],
+      "limitations": []
+    }
+  ],
+  "security-engineer": [
+    {
+      "schema_version": 1,
+      "candidates": [],
+      "limitations": [
+        "Значение поля CSV не наблюдалось"
+      ]
+    }
+  ]
+}

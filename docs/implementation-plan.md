@@ -1,11 +1,11 @@
 # TaskCheck v3.0 · журнал поставки
 
-Объём текущей работы ограничен M0. Для следующих этапов `blocked` означает, что реализация вне текущего задания. Имена будущих тестов плановые. Команды Live требуют отдельного разрешения и синтетического окружения.
+Реализованы M0 и сквозной прототип M1. Для следующих этапов `blocked` означает, что реализация вне текущего задания. Имена будущих тестов плановые. Команды Live требуют отдельного разрешения и синтетического окружения.
 
 | Этап | Статус | Критерии | Команды проверки | Фактический результат | Следующий шаг |
 |---|---|---|---|---|---|
-| M0 | verified_offline | Строгий YAML, доверие, CLI, снимок Git, индекс манифестов, doctor, локальный план | `make build check race` | Сборка, формат, vet, тесты и race прошли. T01–T03 зелёные | M1 по отдельному заданию |
-| M1 | blocked | От тикета до кодов §12 на двойнике, слепая сверка, обязательства, Auto, редакции, очередь, SQLite и отчёты | `make check race test-contracts test-e2e demo` | Не запускался | Встроить роли и промпты, проверить все ветви вердикта и служебные коды |
+| M0 | verified_offline | Строгий YAML, доверие, CLI, снимок Git, индекс манифестов, doctor, локальный план | `make build check race` | Сборка, формат, vet, тесты и race прошли. T01–T03 зелёные | Проверить совместимость со сквозным прототипом M1 |
+| M1 | verified_offline | От тикета до кодов §12 на двойнике, слепая сверка, обязательства, Auto, редакции, очередь, SQLite и отчёты | `make build check race test-contracts test-e2e demo` | Проверены 15 T-ID, таблица решений и служебные коды. В статической симуляции APP-312 получен код 20 | M2.1 по отдельному заданию |
 | M2 | blocked | MVP на пяти проектах, семь ролей, два CLI и оба хоста, лимиты, оспаривание, полный повтор | `make check race test-sandbox test-live test-eval` | Не запускался | Пройти M2.1–M2.6 по порядку |
 | M2.1 | blocked | Первый CLI, приватность, ключ запуска, Go и HTTP в OCI, contacts и members дают 10 → 0 → 20 | `make test-contracts test-backend test-live` | Не запускался | Зафиксировать образы, рецепты, три отчёта и fix-prompt |
 | M2.2 | blocked | Индекс Go и Web, OpenAPI, подключение и probe, четыре условия orders | `make test-discovery test-backend` | Не запускался | Проверить схемы реестра и сценариев, заморозить операции до тикета |
@@ -35,6 +35,32 @@ Go 1.27.5, macOS arm64, Apple Git 2.54.0. В PATH выбран установл�
 
 Проверки Git проводились во временных репозиториях. Фактические модели, внешние источники, стенд OCI, хосты и Linux не проверялись. Они вне M0. Диагностика CLI проверена с подменёнными версиями и справкой. Для Live после реализации и разрешения — `make test-live`, для OCI — `make test-sandbox`, для целевых платформ — повтор §18.2 на каждой архитектуре.
 
+## Проверка M1 · 23 декабря 2026
+
+Go 1.27.5, macOS arm64. Использовано то же офлайн-окружение, что в M0. Конфигурация разработчика, подписки и сеть не требуются. Все Git-фикстуры и базы тестов создаются во временных каталогах.
+
+| Команда | Результат |
+|---|---|
+| `make build` | Код 0, локальный бинарник `tmp/taskcheck`. Sandbox отклонил запись stat-кэша Go в каталог модулей с `operation not permitted`. Сборка закончилась без записи |
+| `make fmt-check`, `go vet ./...` | Код 0, замечаний нет |
+| `go test ./...`, `go test -race ./...` | Код 0, включая M0, новые T-ID и дополнительные проверки ниже |
+| `make test-contracts` | Код 0. Схемы, контроль ссылок, изоляция, план, вердикт, очередь, повтор и лимит вызовов |
+| `make test-e2e` | Код 0. Проверены команды CLI на временных Git-репозиториях, повторная выдача, правки, полномочия и актуальность |
+| `make demo` | Код цели 0. Внутренний результат `inconclusive`, код 20. Два критерия `not_verified`, 2/2 ревью завершены, 3 вызова на план и 2 на ревью, исполнений рецептов 0 |
+
+Первый запуск — `make demo`. Тикет, три слоя исходников, политика, настройки, правка и записи ответов находятся в [testdata/acceptance/contacts](../testdata/acceptance/contacts/). Демо создаёт базу, кандидата и исправленную версию в отдельном каталоге, проверяет первого кандидата и печатает Markdown. Временное состояние теста удаляется при завершении.
+
+Для отдельной симуляции на синтетическом репозитории передать `--demo FILE` с записями для выбранного тикета и конфигурацию Auto. Пример формы команды — `tmp/taskcheck plan --explain --repo REPO --base BASE --head HEAD --task TASK --demo ANSWERS --config CONFIG`. При использовании политики поместить её доверенную копию в каталог политик по D-003. Утверждение текста в терминале — `tmp/taskcheck requirements approve --repo REPO --task TASK`. Дальше доступны `plan --revise PLAN_ID --patch FILE`, `review --plan PLAN_ID`, `status --request-id KEY` и `report RUN_ID --format md|json|host-summary`. Для поиска по ключу передать `--request-id KEY` при старте. Отчёты сохраняются в `$XDG_STATE_HOME/taskcheck/runs/RUN_ID/report.{json,md}`, по умолчанию под `~/.local/state`. Контракты и ограничения описаны в D-005–D-007.
+
+Дополнительные проверки §17
+
+- `TestContractDecisionTable`, `TestContractStatusesAndLabels`, `TestContractCI` — коды 0/10/20/21, приоритет нарушения, отсутствие данных, актуальность, разные статусы, метки в JSON и первой строке Markdown, запрет приёмки симуляции и чужого снимка.
+- `TestCLIConflicts`, `TestServiceCodes`, `TestContractStoredFailures`, `TestContractActiveReplay` — коды 2/3/4/130 и 22, статус и повторная отмена.
+- `TestContractQueue`, `TestContractQueueCancellation`, `TestContractReservations` — зависимости, лимиты, таймаут, отмена, транзакции двух соединений, события UTC и права на БД.
+- `TestContractRecordedResponses`, `TestContractReviewReferences` — форматы записей, дубли ключей, неизвестные поля, посторонние ссылки и вымышленные доказательства.
+
+Граница M1 — локальный текст, один репозиторий, статическая симуляция. Содержимое CSV, поведение API, реальная изоляция CLI и OCI не проверялись. Для M2 предусмотрены `make test-sandbox` и отдельно разрешённый `make test-live`. Ручной диалог утверждения в TTY не проходился. В тестах запись владельца внесена через интерфейс хранилища. Проверка доверенных версий не переносит базу утверждений между машинами. Рабочие адаптеры, переносимые наборы `--criteria`, восстановление после аварии и последующие этапы остаются за границей этой поставки.
+
 ## Матрица §17
 
 | ID | Этап | Тест | Статус |
@@ -42,14 +68,14 @@ Go 1.27.5, macOS arm64, Apple Git 2.54.0. В PATH выбран установл�
 | T01 | M0 | `TestT01_StrictYAML` | verified_offline |
 | T02 | M0 | `TestT02_DryRunIsLocal`, `TestT02_LocalFileAndEmptyChanges`, `TestT02_ExportDoesNotModifyCheckout` | verified_offline |
 | T03 | M0 | `TestT03_GitScopes`, `TestT03_SourceChanged` | verified_offline |
-| T04 | M1 | `TestT04_BlindPacket` | blocked |
-| T05 | M1 | `TestT05_OutsideDiff` | blocked |
+| T04 | M1 | `TestT04_BlindPacket` | verified_offline |
+| T05 | M1 | `TestE2E_T05_OutsideDiff` | verified_offline |
 | T06 | M3 | `TestT06_MatrixIsolation` | blocked |
-| T07 | M1 | `TestT07_AutoProfile` | blocked |
-| T08 | M1 | `TestT08_MissingRequirements` | blocked |
-| T09 | M1 | `TestT09_FindingIdentity` | blocked |
-| T10 | M1 | `TestT10_PartialBlocker` | blocked |
-| T11 | M1 | `TestT11_StableReport` | blocked |
+| T07 | M1 | `TestT07_AutoProfile` | verified_offline |
+| T08 | M1 | `TestE2E_T08_MissingRequirements`, `TestT08_AmbiguousRequirement` | verified_offline |
+| T09 | M1 | `TestT09_FindingIdentity` | verified_offline |
+| T10 | M1 | `TestT10_PartialBlocker` | verified_offline |
+| T11 | M1 | `TestE2E_T11_StableReport` | verified_offline |
 | T12 | M2 | `TestT12_CLIResults` | blocked |
 | T13 | M2 | `TestT13_BillingIsolation` | blocked |
 | T14 | M2 | `TestT14_Adjudication` | blocked |
@@ -69,15 +95,15 @@ Go 1.27.5, macOS arm64, Apple Git 2.54.0. В PATH выбран установл�
 | T28 | M5 | `TestT28_Contribution` | blocked |
 | T29 | M5 | `TestT29_ProjectMemory` | blocked |
 | T30 | M2 | `TestT30_SecretIsolation` | blocked |
-| T31 | M1 | `TestT31_StaleInputs` | blocked |
+| T31 | M1 | `TestE2E_T31_StaleInputs` | verified_offline |
 | T32 | M6 | `TestT32_CleanInstall` | blocked |
-| T33 | M1 | `TestT33_CompoundAudit` | blocked |
+| T33 | M1 | `TestT33_CompoundAudit` | verified_offline |
 | T34 | M2 | `TestT34_FormattedPhone` | blocked |
-| T35 | M1 | `TestT35_WeakEvidence` | blocked |
+| T35 | M1 | `TestT35_WeakEvidence` | verified_offline |
 | T36 | M2 | `TestT36_ControlSensitivity` | blocked |
 | T37 | M2 | `TestT37_BlockerOrder` | blocked |
 | T38 | M4 | `TestT38_MissingSubject` | blocked |
-| T39 | M1 | `TestT39_ExistingDefect` | blocked |
+| T39 | M1 | `TestT39_ExistingDefect` | verified_offline |
 | T40 | M5 | `TestT40_NewRoute` | blocked |
 | T41 | M2 | `TestT41_StubTest` | blocked |
 | T42 | M2 | `TestT42_ConflictingAttempts` | blocked |
@@ -85,8 +111,8 @@ Go 1.27.5, macOS arm64, Apple Git 2.54.0. В PATH выбран установл�
 | T44 | M2 | `TestT44_HostPrivacy` | blocked |
 | T45 | M2 | `TestT45_Members` | blocked |
 | T46 | M4 | `TestT46_CIBuild` | blocked |
-| T47 | M1 | `TestT47_PlanRevision` | blocked |
-| T48 | M1 | `TestT48_TargetContext` | blocked |
+| T47 | M1 | `TestE2E_T47_PlanRevision`, `TestContractPlanEdits` | verified_offline |
+| T48 | M1 | `TestT48_TargetContext` | verified_offline |
 | T49 | M2 | `TestT49_FullRecheck` | blocked |
 | T50 | M2 | `TestT50_CardAPI` | blocked |
 | T51 | M2 | `TestT51_GoCache` | blocked |
@@ -96,7 +122,7 @@ Go 1.27.5, macOS arm64, Apple Git 2.54.0. В PATH выбран установл�
 | T55 | M2 | `TestT55_FeatureFlag` | blocked |
 | T56 | M4 | `TestT56_Mutations` | blocked |
 | T57 | M2 | `TestT57_Orders` | blocked |
-| T58 | M1 | `TestT58_RequirementsAuthority` | blocked |
+| T58 | M1 | `TestE2E_T58_RequirementsAuthority`, `TestT58_UntrustedCannotPass` | verified_offline |
 | T59 | M2 | `TestT59_CrossRowLeak` | blocked |
 | T60 | M2 | `TestT60_InvalidComparator` | blocked |
 | T61 | M2 | `TestT61_StaticProof` | blocked |
@@ -106,7 +132,7 @@ Go 1.27.5, macOS arm64, Apple Git 2.54.0. В PATH выбран установл�
 | T65 | M2 | `TestT65_ContextProbe` | blocked |
 | T66 | M4 | `TestT66_OfflineSources` | blocked |
 | T67 | M2 | `TestT67_ForbiddenExport` | blocked |
-| T68 | M1 | `TestT68_PolicyObligations` | blocked |
+| T68 | M1 | `TestT68_PolicyObligations` | verified_offline |
 | T69 | M2 | `TestT69_OrderIdentity` | blocked |
 | T70 | M2 | `TestT70_ButtonClipping` | blocked |
 | T71 | M2 | `TestT71_ReferenceMismatch` | blocked |

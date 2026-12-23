@@ -1,0 +1,54 @@
+package domain
+
+import "time"
+
+// Observation is the kernel's projection of a verified comparison. Never
+// deserialize a reviewer's claim as an observation.
+type Observation struct {
+	Obligation string   `json:"obligation_id"`
+	Snapshot   string   `json:"snapshot_id"`
+	Subject    string   `json:"subject_id"`
+	Sample     string   `json:"sample"`
+	Result     string   `json:"result"`
+	Evidence   []string `json:"evidence_ids"`
+	Kind       string   `json:"kind"`
+	Verified   bool     `json:"verified"`
+}
+type Coverage struct {
+	Applicable  int            `json:"applicable"`
+	ByStatus    map[string]int `json:"by_status"`
+	PassedRatio *float64       `json:"passed_ratio"`
+	Completed   int            `json:"completed_jobs"`
+	Total       int            `json:"required_jobs"`
+	Fragments   int            `json:"fragments"`
+	Unresolved  int            `json:"unresolved_fragments"`
+	Skipped     int            `json:"skipped_scenarios"`
+}
+type Run struct {
+	RunID     string    `json:"run_id"`
+	Request   string    `json:"request_id"`
+	ParentRun *string   `json:"parent_run_id"`
+	Execution string    `json:"execution"`
+	State     string    `json:"state"`
+	Started   time.Time `json:"started_at"`
+	Finished  time.Time `json:"finished_at"`
+}
+type Report struct {
+	Plan
+	Run
+	Verdict      string        `json:"verdict"`
+	Exit         int           `json:"exit_code"`
+	Original     int           `json:"original_exit"`
+	Complete     bool          `json:"complete"`
+	Stale        bool          `json:"stale"`
+	Freshness    string        `json:"freshness"`
+	DiscoveryRef string        `json:"discovery_ref"`
+	Observations []Observation `json:"observations"`
+	Evidence     []string      `json:"evidence"`
+	Coverage     Coverage      `json:"coverage"`
+	Findings     []Finding     `json:"findings"`
+	Jobs         []Job         `json:"jobs"`
+	Usage        Usage         `json:"usage"`
+	Limitations  []string      `json:"limitations"`
+	Next         []string      `json:"next_actions"`
+}

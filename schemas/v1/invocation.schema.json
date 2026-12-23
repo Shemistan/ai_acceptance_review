@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:invocation",
+  "type": "object",
+  "properties": {
+    "job_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+    "purpose": {"type": "string", "maxLength": 1048576},
+    "role_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+    "profile_id": {"type": "string", "maxLength": 1048576},
+    "instructions": {"type": "string", "maxLength": 1048576},
+    "data": {"type": "object"}
+  },
+  "required": ["job_id", "purpose", "role_id", "profile_id", "instructions", "data"],
+  "additionalProperties": false
+}

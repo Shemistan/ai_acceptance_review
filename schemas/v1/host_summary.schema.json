@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:host_summary",
+  "type": "object",
+  "properties": {
+    "request_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+    "run_id": {"type": "string", "maxLength": 1048576},
+    "plan_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+    "state": {"type": "string", "maxLength": 1048576},
+    "review_type": {"type": "string", "maxLength": 1048576},
+    "simulation": {"type": "boolean"},
+    "evaluation": {"type": "boolean"},
+    "execution": {"type": "string", "maxLength": 1048576},
+    "verdict": {"type": "string", "maxLength": 1048576},
+    "complete": {"type": "boolean"},
+    "stale": {"type": "boolean"},
+    "freshness": {"type": "string", "maxLength": 1048576},
+    "finding_count": {"type": "integer"},
+    "gap_count": {"type": "integer"},
+    "exit_code": {"type": "integer"},
+    "open": {"type": "string", "maxLength": 1048576}
+  },
+  "required": [
+    "request_id",
+    "state",
+    "review_type",
+    "simulation",
+    "evaluation",
+    "execution",
+    "verdict",
+    "complete",
+    "stale",
+    "freshness",
+    "finding_count",
+    "gap_count",
+    "exit_code"
+  ],
+  "additionalProperties": false
+}

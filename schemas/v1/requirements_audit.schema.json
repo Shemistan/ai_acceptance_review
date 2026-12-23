@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:requirements_audit",
+  "type": "object",
+  "properties": {
+    "schema_version": {"type": "integer", "const": 1},
+    "fragments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "source": {"$ref": "urn:taskcheck:v1:quote"},
+          "criterion_id": {"type": "string", "maxLength": 1048576},
+          "decision": {"type": "string", "enum": ["mapped", "missing", "ambiguous", "duplicate", "excluded"]},
+          "reason": {"type": "string", "maxLength": 1048576}
+        },
+        "required": ["source", "criterion_id", "decision", "reason"],
+        "additionalProperties": false
+      },
+      "maxItems": 50000
+    }
+  },
+  "required": ["schema_version", "fragments"],
+  "additionalProperties": false
+}

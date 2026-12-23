@@ -84,3 +84,5 @@ func (r *Reader) Load(ctx context.Context, id, ref, purpose string) (Document, e
 	}
 	return Document{ID: id, Digest: fmt.Sprintf("%x", sha256.Sum256(data)), Purpose: purpose, Authority: "unknown", Text: string(data)}, nil
 }
+
+func Hash(text string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(text))) }

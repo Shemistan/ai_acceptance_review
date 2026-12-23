@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:routing_decision",
+  "type": "object",
+  "properties": {
+    "question_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+    "obligation_ids": {
+      "type": ["array", "null"],
+      "items": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+      "maxItems": 50000,
+      "uniqueItems": true
+    },
+    "risk_ids": {
+      "type": ["array", "null"],
+      "items": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+      "maxItems": 50000,
+      "uniqueItems": true
+    },
+    "competency": {"type": "string", "maxLength": 1048576},
+    "role_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+    "profile_id": {"type": "string", "maxLength": 1048576},
+    "criterion_ids": {
+      "type": ["array", "null"],
+      "items": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+      "maxItems": 50000,
+      "uniqueItems": true
+    },
+    "risk": {"type": "string", "enum": ["low", "medium", "high", "critical"]},
+    "required": {"type": "boolean"},
+    "reason": {"type": "string", "maxLength": 1048576},
+    "decision": {"type": "string", "maxLength": 1048576},
+    "scenario_ids": {
+      "type": ["array", "null"],
+      "items": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+      "maxItems": 50000,
+      "uniqueItems": true
+    },
+    "evidence_required": {
+      "type": ["array", "null"],
+      "items": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+      "maxItems": 50000,
+      "uniqueItems": true
+    },
+    "limitations": {"type": ["array", "null"], "items": {"type": "string", "maxLength": 1048576}, "maxItems": 50000}
+  },
+  "required": [
+    "question_id",
+    "obligation_ids",
+    "risk_ids",
+    "competency",
+    "role_id",
+    "profile_id",
+    "criterion_ids",
+    "risk",
+    "required",
+    "reason",
+    "decision",
+    "scenario_ids",
+    "evidence_required",
+    "limitations"
+  ],
+  "additionalProperties": false
+}

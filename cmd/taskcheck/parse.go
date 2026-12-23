@@ -19,9 +19,9 @@ const (
 var commands = map[string]string{
 	"init": "service id repo", "discover": "repo include-untracked", "doctor": "live repo", "profiles list": "",
 	"service validate": "file", "service approve": "file", "service probe": "id",
-	"requirements approve": "task design contract",
-	"plan":                 "dry-run explain revise patch request-id" + selection + sources + settings,
-	"review":               "plan request-id" + selection + sources + settings,
+	"requirements approve": "task design contract repo",
+	"plan":                 "dry-run explain revise patch request-id demo" + selection + sources + settings,
+	"review":               "plan request-id demo" + selection + sources + settings,
 	"status":               "request-id", "report": "finding", "cancel": "", "resume": "retry-unknown",
 	"recheck": "full request-id" + selection + settings,
 	"eval":    "suite live", "feedback": "decision reason assertion criterion", "stats": "by",
@@ -153,6 +153,17 @@ func (o options) validate() error {
 	if has("scope") && has("base head pr") || has("pr") && has("base head") || has("bundle") && has("repo base head scope pr include-untracked") ||
 		has("include-untracked") && get("scope") != "worktree" && o.command != "discover" {
 		return errors.New("конфликт параметров области Git")
+	}
+	if has("roles") && has("only-roles") {
+		only := strings.Split(get("only-roles"), ",")
+		for _, role := range strings.Split(get("roles"), ",") {
+			if !slices.Contains(only, role) {
+				return errors.New("конфликт --roles и --only-roles")
+			}
+		}
+	}
+	if has("demo") && o.command == "plan" && !has("explain") {
+		return errors.New("--demo требует plan --explain или review")
 	}
 	if has("diff-only") && has("task jira spec design contract criteria plan") || has("criteria") && !has("task jira") {
 		return errors.New("конфликт источников требований")

@@ -28,6 +28,7 @@ type Usage struct {
 	USD     *float64 `json:"cost_usd"`
 }
 type Preview struct {
+	Facts      policy.Conditions `json:"-"`
 	Version    int               `json:"schema_version"`
 	DryRun     bool              `json:"dry_run"`
 	Mode       string            `json:"mode"`
@@ -58,6 +59,14 @@ type Request struct {
 func unique(v []string) []string { slices.Sort(v); return slices.Compact(v) }
 
 func Plan(req Request) Preview {
+	var index discovery.Result
+	if req.Snapshot != nil {
+		index = discovery.Index(*req.Snapshot)
+	}
+	return preview(req, index)
+}
+
+func preview(req Request, index discovery.Result) Preview {
 	p := Preview{Version: 1, DryRun: true, Mode: "auto", ReviewType: "acceptance", Sources: req.Sources, Roles: []string{}, Gaps: []string{}}
 	if req.DiffOnly {
 		p.ReviewType = "code_review"
@@ -91,7 +100,7 @@ func Plan(req Request) Preview {
 	if s := req.Snapshot; s != nil {
 		p.SnapshotID = &s.ID
 		p.Git = &GitSummary{s.Scope, s.BaseSHA, s.MergeBaseSHA, s.HeadSHA, s.Changes, s.Outside}
-		index := discovery.Index(*s)
+
 		facts.Services = index.Apps
 		p.Gaps = append(p.Gaps, index.Gaps...)
 		for _, file := range s.Files {
@@ -115,6 +124,31 @@ func Plan(req Request) Preview {
 	} else {
 		p.Gaps = append(p.Gaps, "pr: удалённые ревизии не загружены")
 	}
+	for _, label := range []struct {
+		id    string
+		words []string
+	}{
+		{"feature", []string{"добав", "реализ", "возможност", "add "}},
+		{"bugfix", []string{"исправ", "ошиб", "fix "}},
+		{"refactor", []string{"рефактор", "refactor"}},
+		{"migration", []string{"миграц", "migration"}},
+		{"performance", []string{"производительн", "задержк", "latency"}},
+		{"configuration", []string{"конфигурац", "настройк", "configuration"}},
+		{"documentation", []string{"документац", "readme"}},
+	} {
+		if has(label.words...) {
+			facts.WorkTypes = append(facts.WorkTypes, label.id)
+		}
+	}
+	if has("базу данных", "хранилищ", "database", "сохран") {
+		facts.Areas = append(facts.Areas, "storage")
+	}
+	if has("событи", "очеред", "event") {
+		facts.Areas = append(facts.Areas, "events")
+	}
+	if has("инфраструктур", "деплой", "deploy") {
+		facts.Areas = append(facts.Areas, "infra")
+	}
 	if client {
 		p.Roles = append(p.Roles, "frontend-developer")
 		facts.Areas = append(facts.Areas, "ui")
@@ -127,7 +161,7 @@ func Plan(req Request) Preview {
 		p.Roles = append(p.Roles, "ux-designer")
 		facts.WorkTypes = append(facts.WorkTypes, "design")
 	}
-	if has("право", "доступ", "парол", "авторизац", "security", "permission", "auth", "access") {
+	if has("права", "право", "доступ", "парол", "авторизац", "security", "permission", "auth", "access") {
 		p.Roles = append(p.Roles, "security-engineer")
 		facts.Areas = append(facts.Areas, "authz")
 	}
@@ -153,6 +187,7 @@ func Plan(req Request) Preview {
 			p.Gaps = append(p.Gaps, "применимость политики не подтверждена: "+rule.ID)
 		}
 	}
+	p.Facts = facts
 	p.Roles = unique(p.Roles)
 	planned := 0
 	for _, role := range p.Roles {

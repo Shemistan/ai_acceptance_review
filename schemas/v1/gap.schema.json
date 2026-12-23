@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:gap",
+  "type": "object",
+  "properties": {
+    "gap_id": {"type": "string", "maxLength": 1048576},
+    "scope": {"type": "string", "maxLength": 1048576},
+    "related_ids": {
+      "type": ["array", "null"],
+      "items": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+      "maxItems": 50000,
+      "uniqueItems": true
+    },
+    "required": {"type": "boolean"},
+    "reason_code": {"type": "string", "maxLength": 1048576},
+    "reason": {"type": "string", "maxLength": 1048576},
+    "remedy": {"type": "string", "maxLength": 1048576}
+  },
+  "required": ["gap_id", "scope", "related_ids", "required", "reason_code", "reason", "remedy"],
+  "additionalProperties": false
+}

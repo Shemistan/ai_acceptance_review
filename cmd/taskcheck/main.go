@@ -16,6 +16,7 @@ import (
 	"github.com/Shemistan/taskcheck/internal/app"
 	"github.com/Shemistan/taskcheck/internal/config"
 	"github.com/Shemistan/taskcheck/internal/discovery"
+	"github.com/Shemistan/taskcheck/internal/domain"
 	"github.com/Shemistan/taskcheck/internal/policy"
 	"github.com/Shemistan/taskcheck/internal/runner"
 	"github.com/Shemistan/taskcheck/internal/snapshot"
@@ -41,10 +42,11 @@ func run(ctx context.Context, args []string, in io.Reader, out, diag io.Writer, 
 	}
 	if err != nil {
 		if o.get("format") == "host-summary" {
-			err = errors.New("unsupported: host-summary")
+			err = errors.New("TaskCheck: ошибка операции")
+			fmt.Fprintf(out, "{\"exit_code\":%d}\n", code)
 		}
 		fmt.Fprintln(diag, err)
-		if o.get("format") == "json" && (code != 4 || o.has("out")) {
+		if o.get("format") == "json" {
 			fmt.Fprintf(out, "{\"schema_version\":1,\"exit_code\":%d}\n", code)
 		}
 	}
@@ -56,15 +58,27 @@ func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc r
 	if ctx.Err() != nil {
 		return 130, ctx.Err()
 	}
-	if get("format") == "host-summary" {
+	if os.Getenv("TASKCHECK_CHILD") == "1" && (o.command == "review" || o.command == "plan" || o.command == "requirements approve" || o.command == "recheck") {
+		return 2, errors.New("policy_denied: nested command")
+	}
+	if o.command == "report" && (get("format") == "fix-prompt" || get("format") == "html") {
+		return 2, errors.New("unsupported: report format")
+	}
+	if o.command == "status" || o.command == "report" || o.command == "cancel" || o.command == "requirements approve" || has("plan revise") {
+		return stored(ctx, o, in, out, proc)
+	}
+	if get("format") == "host-summary" && !has("demo") {
 		return 2, errors.New("unsupported: host-summary")
 	}
 	switch o.command {
-	case "plan":
-		if os.Getenv("TASKCHECK_CHILD") == "1" {
-			return 2, errors.New("policy_denied: nested plan")
+	case "plan", "review":
+		if (o.command == "review" || has("explain")) && !has("demo") {
+			return 2, errors.New("unsupported: M1 доступен только с --demo FILE")
 		}
-		if has("explain revise bundle design contract criteria") || has("mode") && get("mode") != "auto" {
+		if has("demo") && has("pr jira") {
+			return 2, errors.New("unsupported: remote sources")
+		}
+		if has("bundle design contract criteria") || has("mode") && get("mode") != "auto" {
 			return 2, errors.New("unsupported: режим или источник плана")
 		}
 	case "doctor":
@@ -98,6 +112,7 @@ func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc r
 	if err != nil {
 		return 2, err
 	}
+	settingsHash := domain.Digest([]any{c, pol})
 	emit := func(schema string, v any, md string) (int, error) {
 		raw, err := json.Marshal(v)
 		if err != nil {
@@ -174,6 +189,15 @@ func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc r
 	if err := c.CheckProfiles(get("orchestrator"), get("reviewers")); err != nil {
 		return 2, err
 	}
+	if has("orchestrator") {
+		c.Orchestration.Orchestrator = get("orchestrator")
+	}
+	if has("reviewers") {
+		c.Orchestration.Reviewers = strings.Split(get("reviewers"), ",")
+	}
+	if has("mode") {
+		c.Orchestration.Mode = get("mode")
+	}
 	if has("max-calls") {
 		n, _ := strconv.Atoi(get("max-calls"))
 		c.Limits.MaxCalls = min(n, c.Limits.MaxCalls)
@@ -207,6 +231,7 @@ func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc r
 	if has("only-roles") {
 		req.Only = strings.Split(get("only-roles"), ",")
 	}
+	var refs []string
 	reader := source.Reader{Stdin: in, Exclude: c.Privacy.Exclude}
 	for _, kind := range []string{"task", "spec", "context"} {
 		purpose := "target"
@@ -215,12 +240,18 @@ func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc r
 		}
 		for _, ref := range o.flags[kind] {
 			doc, err := reader.Load(ctx, fmt.Sprintf("T%d", len(req.Sources)+1), ref, purpose)
+			if has("demo") && errors.Is(err, os.ErrNotExist) {
+				// An approved copy can outlive removal of the candidate file.
+				doc = source.Document{ID: fmt.Sprintf("T%d", len(req.Sources)+1), Purpose: purpose}
+				err = nil
+			}
 			if errors.Is(err, source.ErrInvalid) {
 				return 2, err
 			}
 			if err != nil {
 				return 3, err
 			}
+			refs = append(refs, ref)
 			req.Sources = append(req.Sources, doc)
 		}
 	}
@@ -233,6 +264,9 @@ func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc r
 			return 3, err
 		}
 		req.Snapshot = &s
+	}
+	if has("demo") {
+		return startDemo(ctx, o, in, out, proc, req, opt, settingsHash, refs)
 	}
 	preview := app.Plan(req)
 	return emit("plan_dry_run", preview, preview.Markdown())
