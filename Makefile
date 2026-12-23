@@ -1,8 +1,8 @@
 M1_TARGETS := test-contracts test-e2e demo
-M2_TARGETS := test-plugins test-discovery test-routing test-host-contracts test-eval \
-              test-backend test-web test-fullstack test-sandbox
+M2_READY   := test-plugins test-discovery test-host-contracts test-oci-live test-browser-live
+M2_TARGETS := test-routing test-eval test-backend test-web test-fullstack test-sandbox
 
-.PHONY: test-live build test race vet fmt-check check $(M1_TARGETS) $(M2_TARGETS)
+.PHONY: test-live build test race vet fmt-check check $(M1_TARGETS) $(M2_READY) $(M2_TARGETS)
 
 build:
 	go build -o tmp/taskcheck ./cmd/taskcheck
@@ -17,7 +17,7 @@ vet:
 	go vet ./...
 
 fmt-check:
-	@files=$$(gofmt -l cmd internal schemas roles prompts testdata/acceptance/contacts) || exit 1; \
+	@files=$$(gofmt -l cmd internal schemas roles prompts testdata) || exit 1; \
 	if [ -n "$$files" ]; then echo "$$files"; exit 1; fi
 
 check: fmt-check vet test
@@ -30,6 +30,23 @@ test-e2e:
 
 demo:
 	TASKCHECK_DEMO=1 go test -v -count=1 ./cmd/taskcheck -run '^TestE2E_T05_OutsideDiff$$'
+
+test-plugins:
+	go test -count=1 ./internal/hostplugin -run '^TestT15_Plugin'
+
+test-host-contracts:
+	go test -count=1 ./internal/hostplugin -run '^TestT(15_HostLaunch|44_|63_|64_)'
+
+test-discovery:
+	go test -count=1 ./internal/discovery ./internal/registry ./internal/scenario ./internal/openapi
+	go test -count=1 ./cmd/taskcheck -run '^TestE2E_T80_'
+
+# Живые проверки исполнителей: Docker Engine API и Chrome хоста. Пропуск = SKIP с причиной.
+test-oci-live:
+	go test -tags sandbox -count=1 -v ./internal/sandbox/...
+
+test-browser-live:
+	TASKCHECK_ALLOW_HOST_BROWSER=1 go test -tags browser -count=1 -v ./internal/browser -run TestT70_HostChrome
 
 $(M2_TARGETS):
 	@echo "unsupported: появится в M2" >&2
