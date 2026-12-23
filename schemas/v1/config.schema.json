@@ -117,6 +117,7 @@
     "checks": {
       "type": "object",
       "properties": {
+        "engine": {"type":"object","properties":{"socket":{"type":"string","pattern":"^/","maxLength":4096}},"required":["socket"],"additionalProperties":false},
         "mode": {"type": "string", "enum": ["off", "sandbox"]},
         "allowed": {
           "type": "array",

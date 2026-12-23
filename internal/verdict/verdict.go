@@ -11,6 +11,7 @@ import (
 )
 
 type Input struct {
+	Parent          *domain.Report
 	Plan            domain.Plan
 	Jobs            []domain.Job
 	Findings        []domain.Finding
@@ -96,22 +97,39 @@ func Evaluate(in Input) domain.Report {
 		o.Status = "not_verified"
 		var evidence []string
 		kinds := map[string]bool{}
+		seen := map[string]bool{}
+		var failed domain.Observation
+		reason := "missing_evidence"
 		for _, v := range in.Observations {
-			if v.Obligation != o.ID || v.Snapshot != r.Snapshot || v.Subject != o.Subject || v.Sample != "candidate" || !v.Verified || len(v.Evidence) == 0 || !slices.Contains(o.Evidence, v.Kind) {
+			if v.Obligation != o.ID || v.Snapshot != r.Snapshot || v.Subject != o.Subject || v.Sample != "candidate" || len(o.Assertions) > 0 && !slices.Contains(o.Assertions, v.Assertion) {
+				continue
+			}
+			if v.Reason != "" && v.Result != "violated" {
+				reason = v.Reason
+			}
+			if !v.Verified || len(v.Evidence) == 0 || !slices.Contains(o.Evidence, v.Kind) {
 				continue
 			}
 			if slices.ContainsFunc(v.Evidence, func(id string) bool { return !slices.Contains(in.Evidence, id) }) {
 				continue
 			}
 			if v.Result == "violated" {
+				seen[v.Assertion] = true
+				failed = v
 				o.Status = "failed"
 				evidence = append(evidence, v.Evidence...)
-			} else if v.Result == "satisfied" && o.Status != "failed" {
+			} else if v.Result == "satisfied" {
+				seen[v.Assertion] = true
 				kinds[v.Kind] = true
-				if len(kinds) == len(o.Evidence) {
+				if o.Status != "failed" && len(kinds) == len(o.Evidence) && len(seen) >= len(o.Assertions) {
 					o.Status = "passed"
 				}
 			}
+		}
+		if len(seen) < len(o.Assertions) && o.Status == "failed" {
+			g := domain.Missing("obligation", o.ID, reason, o.Surface+" — проверена только часть утверждений", "Выполнить остальные утверждения")
+			r.Gaps = append(r.Gaps, g)
+			o.Gaps = append(o.Gaps, g.ID)
 		}
 		switch o.Status {
 		case "failed":
@@ -121,11 +139,17 @@ func Evaluate(in Input) domain.Report {
 				if o.Policy != "" {
 					basis = o.Policy
 				}
-				f := findings.New(domain.Candidate{Title: "Нарушено обязательное условие", Cause: o.ID, Condition: o.Effect, Severity: "high", Expected: o.Effect, Actual: "violated", Evidence: domain.Sorted(evidence), Location: domain.Location{Subject: o.Subject}}, "kernel")
+				candidate := domain.Candidate{Title: "Нарушено обязательное условие", Cause: o.ID, Condition: o.Effect, Severity: "high", Criteria: []string{}, Expected: o.Effect, Actual: "violated", Evidence: domain.Sorted(evidence), Reproduce: []string{}, Location: domain.Location{Subject: o.Subject, Side: "evidence", Path: "evidence/" + failed.Evidence[0] + ".json", Line: 1}}
+				if failed.Assertion != "" {
+					candidate.Reproduce = []string{failed.Scenario, failed.Assertion}
+					candidate.Actual = failed.Comparator + " · " + string(failed.Actual)
+				}
+				if o.Criterion != "" {
+					candidate.Criteria = []string{o.Criterion}
+				}
+				f := findings.New(candidate, "kernel")
 				if o.Policy != "" {
 					f.Policies = []string{o.Policy}
-				} else {
-					f.Criteria = []string{o.Criterion}
 				}
 				f.Status = "confirmed"
 				f.Basis = []string{basis}
@@ -136,7 +160,7 @@ func Evaluate(in Input) domain.Report {
 		default:
 			r.Complete = false
 			if len(o.Gaps) == 0 {
-				g := domain.Missing("obligation", o.ID, "missing_evidence", o.Surface+" — нет пригодного доказательства", "Проверить ожидаемый эффект на выбранной версии")
+				g := domain.Missing("obligation", o.ID, reason, o.Surface+" — нет пригодного доказательства", "Проверить ожидаемый эффект на выбранной версии")
 				o.Gaps = []string{g.ID}
 				r.Gaps = append(r.Gaps, g)
 			}
@@ -206,6 +230,9 @@ func Evaluate(in Input) domain.Report {
 		}
 	}
 	r.Findings = findings.Merge(fs)
+	if in.Parent != nil {
+		compareParent(&r, *in.Parent)
+	}
 	seenGaps := map[string]bool{}
 	r.Gaps = slices.DeleteFunc(r.Gaps, func(g domain.Gap) bool {
 		if seenGaps[g.ID] && g.ID != "" {
@@ -257,4 +284,50 @@ func AcceptCI(r domain.Report, snapshot string) bool {
 		}
 	}
 	return !slices.ContainsFunc(r.Gaps, func(g domain.Gap) bool { return g.Required })
+}
+
+// A previous counterexample must be detected again on the old build before a
+// fresh positive result for the same assertion can establish a fix.
+func compareParent(r *domain.Report, parent domain.Report) {
+	r.Recheck = map[string]string{}
+	for _, f := range r.Findings {
+		if len(f.Basis) > 0 {
+			r.Recheck[f.ID] = "new"
+		}
+	}
+	for _, f := range parent.Findings {
+		if len(f.Basis) == 0 {
+			continue
+		}
+		if r.Recheck[f.ID] == "new" {
+			r.Recheck[f.ID] = "still_open"
+			continue
+		}
+		covered, missing := false, false
+		for _, old := range parent.Observations {
+			if !old.Verified || old.Sample != "candidate" || old.Result != "violated" || old.Obligation != f.Cause {
+				continue
+			}
+			control, fresh := false, false
+			for _, v := range r.Observations {
+				if v.Scenario != old.Scenario || v.Assertion != old.Assertion || v.Obligation != old.Obligation || len(v.Evidence) == 0 {
+					continue
+				}
+				if v.Sample == "control" && v.Snapshot == parent.Snapshot && v.Result == "violated" {
+					control = true
+				}
+				if v.Sample == "candidate" && v.Snapshot == r.Snapshot && v.Verified && v.Result == "satisfied" {
+					fresh = true
+				}
+			}
+			covered = true
+			missing = missing || !control || !fresh
+		}
+		if covered && !missing {
+			r.Recheck[f.ID] = "fixed"
+			continue
+		}
+		r.Recheck[f.ID] = "not_rechecked"
+		r.Gaps = append(r.Gaps, domain.Missing("finding", f.ID, "not_rechecked", "Прежний блокер не перепроверен", "Повторить исходный сценарий на обеих версиях"))
+	}
 }

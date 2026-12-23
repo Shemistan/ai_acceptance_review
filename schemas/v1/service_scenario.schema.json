@@ -54,6 +54,8 @@
           {
             "type": "object",
             "properties": {
+              "requires": {"type":"array","items":{"type":"string"},"maxItems":1024,"uniqueItems":true},
+              "independent_of": {"type":"string","minLength":1},
               "step_id": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_-]{0,127}$"},
               "operation_id": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
               "actor_ref": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},

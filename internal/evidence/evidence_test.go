@@ -13,7 +13,7 @@ func TestT75_Applicability(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	store := Files{root}
+	store := Files{Root: root}
 	hash := "sha256:" + strings.Repeat("a", 64)
 	b := Binding{RunID: "r", SnapshotID: "s", Sample: "candidate", Subject: "main", Service: "api", Revision: "rev", Revisions: map[string]string{"main": "rev"}, Units: map[string]Unit{"api": {"rev", hash}, "static": {"rev", hash}}}
 	scope := Scope{Binding: b, Scenario: "scenario", Check: "check", Assertion: "assert", Attempt: "try", Obligation: "ob", Actor: "one", Session: "new", PlanDigest: "frozen"}

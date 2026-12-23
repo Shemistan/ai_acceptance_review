@@ -34,6 +34,7 @@
             "type": "object",
             "properties": {
               "op": {"const": "include_scenario"},
+              "script": {"$ref":"urn:taskcheck:v1:service_scenario"},
               "scenario_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
               "check_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
               "criterion_ids": {"type": "array", "items": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"}, "maxItems": 50000, "uniqueItems": true}
@@ -45,6 +46,7 @@
             "type": "object",
             "properties": {
               "op": {"const": "replace_scenario"},
+              "script": {"$ref":"urn:taskcheck:v1:service_scenario"},
               "scenario_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
               "check_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
               "criterion_ids": {"type": "array", "items": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"}, "maxItems": 50000, "uniqueItems": true}

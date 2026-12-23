@@ -20,13 +20,14 @@ type Project struct {
 }
 
 type Rule struct {
-	ID       string     `json:"id"`
-	When     Conditions `json:"when"`
-	Roles    []string   `json:"required_roles"`
-	Surfaces []string   `json:"required_surfaces"`
-	Evidence []string   `json:"evidence_required"`
-	Checks   []string   `json:"required_checks"`
-	Reason   string     `json:"reason"`
+	EffectType string     `json:"effect_type,omitempty"`
+	ID         string     `json:"id"`
+	When       Conditions `json:"when"`
+	Roles      []string   `json:"required_roles"`
+	Surfaces   []string   `json:"required_surfaces"`
+	Evidence   []string   `json:"evidence_required"`
+	Checks     []string   `json:"required_checks"`
+	Reason     string     `json:"reason"`
 }
 
 type Conditions struct {

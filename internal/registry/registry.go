@@ -55,6 +55,7 @@ type Process struct {
 	Depends []string `json:"depends_on"`
 }
 type Check struct {
+	TestName   string      `json:"test_name,omitempty"`
 	ID         string      `json:"check_id"`
 	Executor   string      `json:"executor"`
 	Image      string      `json:"image"`
@@ -64,6 +65,7 @@ type Check struct {
 	Operations []Operation `json:"operations"`
 }
 type Service struct {
+	Transport   *Transport            `json:"transport,omitempty"`
 	Version     int                   `json:"schema_version"`
 	Revision    int                   `json:"version"`
 	Subject     string                `json:"subject_id"`
@@ -113,6 +115,9 @@ func (s Service) Validate() error {
 		return errors.New("service_registry: sensitive data")
 	}
 	var errs []error
+	if s.Transport != nil {
+		errs = append(errs, s.Transport.validate(s))
+	}
 	problem := func(field, msg string) { errs = append(errs, fmt.Errorf("%s: %s", field, msg)) }
 	if len(s.Unresolved) > 0 {
 		problem("unresolved", strings.Join(s.Unresolved, ", "))
@@ -145,6 +150,9 @@ func (s Service) Validate() error {
 			problem(prefix+".check_id", "duplicate")
 		}
 		checks[c.ID] = true
+		if c.Executor == "go" && c.TestName == "" || c.Executor != "go" && (c.TestName != "" || len(c.First) == 0 || len(c.Operations) == 0) {
+			problem(prefix, "missing test name or operations")
+		}
 		ops := map[string]bool{}
 		for j, o := range c.Operations {
 			field := fmt.Sprintf("%s.operations[%d]", prefix, j)

@@ -1,6 +1,7 @@
 package planner
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -22,17 +23,18 @@ type Patch struct {
 	Changes  []Change `json:"changes"`
 }
 type Change struct {
-	Op        string   `json:"op"`
-	Criterion string   `json:"criterion_id,omitempty"`
-	Text      string   `json:"text,omitempty"`
-	Scenario  string   `json:"scenario_id,omitempty"`
-	Check     string   `json:"check_id,omitempty"`
-	Criteria  []string `json:"criterion_ids,omitempty"`
-	Subject   string   `json:"subject_id,omitempty"`
-	Role      string   `json:"role_id,omitempty"`
-	Profile   string   `json:"profile_id,omitempty"`
-	Until     string   `json:"until,omitempty"`
-	Scope     string   `json:"scope,omitempty"`
+	Script    json.RawMessage `json:"script,omitempty"`
+	Op        string          `json:"op"`
+	Criterion string          `json:"criterion_id,omitempty"`
+	Text      string          `json:"text,omitempty"`
+	Scenario  string          `json:"scenario_id,omitempty"`
+	Check     string          `json:"check_id,omitempty"`
+	Criteria  []string        `json:"criterion_ids,omitempty"`
+	Subject   string          `json:"subject_id,omitempty"`
+	Role      string          `json:"role_id,omitempty"`
+	Profile   string          `json:"profile_id,omitempty"`
+	Until     string          `json:"until,omitempty"`
+	Scope     string          `json:"scope,omitempty"`
 }
 
 type Access struct {
@@ -124,13 +126,16 @@ func Revise(parent domain.Plan, id string, patch Patch, a Access) (domain.Plan, 
 				}
 			}
 			j := slices.IndexFunc(p.Scenarios, func(s domain.Scenario) bool { return s.ID == x.Scenario })
-			s := domain.Scenario{ID: x.Scenario, Check: x.Check, Criteria: x.Criteria, Subject: "main"}
+			s := domain.Scenario{Script: x.Script, ID: x.Scenario, Check: x.Check, Criteria: x.Criteria, Subject: "main"}
 			if j < 0 {
 				if x.Op == "replace_scenario" {
 					return parent, invalid
 				}
 				p.Scenarios = append(p.Scenarios, s)
 			} else {
+				if len(s.Script) == 0 && s.Check == p.Scenarios[j].Check && slices.Equal(s.Criteria, p.Scenarios[j].Criteria) {
+					s.Script = p.Scenarios[j].Script
+				}
 				diff += " вместо " + p.Scenarios[j].Check
 				p.Scenarios[j] = s
 			}

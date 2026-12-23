@@ -37,6 +37,7 @@ type Quote struct {
 	Text      string `json:"quote"`
 }
 type Criterion struct {
+	EffectType    string     `json:"effect_type,omitempty"`
 	ID            string     `json:"criterion_id"`
 	Source        Quote      `json:"source"`
 	Preconditions []Quote    `json:"precondition_sources"`
@@ -147,10 +148,11 @@ func (a Assignment) MarshalJSON() ([]byte, error) {
 }
 
 type Scenario struct {
-	ID       string   `json:"scenario_id"`
-	Check    string   `json:"check_id"`
-	Criteria []string `json:"criterion_ids"`
-	Subject  string   `json:"subject_id"`
+	Script   json.RawMessage `json:"script,omitempty"`
+	ID       string          `json:"scenario_id"`
+	Check    string          `json:"check_id"`
+	Criteria []string        `json:"criterion_ids"`
+	Subject  string          `json:"subject_id"`
 }
 type Usage struct {
 	Max       int      `json:"max_calls"`
@@ -168,6 +170,7 @@ type Revision struct {
 	Changes []string  `json:"changes"`
 }
 type Plan struct {
+	Registries   map[string]string   `json:"registry_digests,omitempty"`
 	Version      int                 `json:"schema_version"`
 	ID           string              `json:"plan_id"`
 	Parent       *string             `json:"parent_plan_id"`

@@ -62,6 +62,9 @@ func restrict(user config.Config, raw []byte) (config.Config, error) {
 	if user.PolicyID != "" && p.PolicyID != user.PolicyID {
 		return user, errors.New("policy_id: owner policy cannot be replaced")
 	}
+	if p.Checks.Engine != user.Checks.Engine {
+		return user, errors.New("checks.engine: user configuration only")
+	}
 	p.Checks.Allowed = Intersect(user.Checks.Allowed, p.Checks.Allowed)
 	if user.Checks.Mode == "off" {
 		p.Checks.Mode = "off"

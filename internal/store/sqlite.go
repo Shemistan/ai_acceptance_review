@@ -465,3 +465,11 @@ func (s *DB) Stage(ctx context.Context, run, job string, value any) error {
 	_, err = s.db.ExecContext(ctx, "INSERT INTO stages VALUES(?,?,?)", run, job, data)
 	return err
 }
+
+// EvidenceDir opens the same private run directory used by Artifacts.
+func (s *DB) EvidenceDir(id string) (*os.Root, error) {
+	if err := s.Artifacts(id, nil); err != nil {
+		return nil, err
+	}
+	return os.OpenRoot(filepath.Join(s.root, "runs", id, "evidence"))
+}

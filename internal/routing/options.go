@@ -82,7 +82,7 @@ var ErrIncomplete = errors.New("missing valid assignments")
 func Validate(p domain.Plan, resp Response, pool, allowed []string) error {
 	seen := map[string]bool{}
 	for _, s := range resp.Scenarios {
-		if seen[s.ID] || s.Subject != "main" || !slices.Contains(allowed, s.Check) || len(s.Criteria) == 0 {
+		if seen[s.ID] || s.Subject != "main" || !slices.Contains(allowed, s.Check) || len(s.Criteria) == 0 && len(s.Script) == 0 {
 			return fmt.Errorf("invalid scenario %s", s.ID)
 		}
 		seen[s.ID] = true

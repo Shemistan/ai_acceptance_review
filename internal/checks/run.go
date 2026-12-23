@@ -241,7 +241,7 @@ func (a *attempt) prepare() outcome {
 			return invalid("binding_mismatch")
 		}
 		a.Arch = client.Arch
-		a.environment.Isolation, a.environment.Execution = "oci", "real"
+		a.environment.Isolation = "oci"
 	}
 	return outcome{}
 }
@@ -307,6 +307,9 @@ func (a *attempt) execute(ctx context.Context) outcome {
 	proc := a.Approval.Service.Processes[0]
 	if err = s.start(life, a.Runner, proc.Start[1:]); err != nil {
 		return gap("environment_error")
+	}
+	if a.environment.Isolation == "oci" && a.source != "browser" {
+		a.environment.Execution = "real"
 	}
 	if f := a.ready(life, s.request, proc.Ready); f.code != "" {
 		return f

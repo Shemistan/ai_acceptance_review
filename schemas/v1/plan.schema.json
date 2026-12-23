@@ -58,6 +58,7 @@
     "roles": {"type": ["array", "null"], "items": {"type": "string", "maxLength": 1048576}, "maxItems": 50000},
     "assignments": {"type": ["array", "null"], "items": {"$ref": "urn:taskcheck:v1:routing_decision"}, "maxItems": 50000},
     "checks": {"type": ["array", "null"], "items": {"type": "string", "maxLength": 1048576}, "maxItems": 50000},
+    "registry_digests": {"type":"object","additionalProperties":{"type":"string","pattern":"^[a-f0-9]{64}$"}},
     "scenarios": {"type": ["array", "null"], "items": {"$ref": "urn:taskcheck:v1:scenario"}, "maxItems": 50000},
     "questions": {"type": ["array", "null"], "items": {"type": "string", "maxLength": 1048576}, "maxItems": 50000},
     "gaps": {"type": ["array", "null"], "items": {"$ref": "urn:taskcheck:v1:gap"}, "maxItems": 50000},

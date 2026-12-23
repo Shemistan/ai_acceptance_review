@@ -1,10 +1,34 @@
 package domain
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+
+	"github.com/Shemistan/taskcheck/internal/browser"
+)
+
+type Environment struct {
+	browser.Environment
+	BuildLocation string `json:"build_location"`
+	ImageDigest   string `json:"image_digest"`
+	Toolchain     string `json:"toolchain"`
+}
 
 // Observation is the kernel's projection of a verified comparison. Never
 // deserialize a reviewer's claim as an observation.
 type Observation struct {
+	Scenario    string          `json:"scenario_id,omitempty"`
+	Assertion   string          `json:"assertion_id,omitempty"`
+	Attempt     string          `json:"attempt_id,omitempty"`
+	Actor       string          `json:"actor_ref,omitempty"`
+	Session     string          `json:"session_ref,omitempty"`
+	Comparator  string          `json:"comparator,omitempty"`
+	Expected    string          `json:"expected,omitempty"`
+	Actual      json.RawMessage `json:"actual,omitempty"`
+	Environment *Environment    `json:"environment,omitempty"`
+	Reason      string          `json:"reason_code,omitempty"`
+	Unstable    bool            `json:"unstable,omitempty"`
+
 	Obligation string   `json:"obligation_id"`
 	Snapshot   string   `json:"snapshot_id"`
 	Subject    string   `json:"subject_id"`
@@ -34,6 +58,7 @@ type Run struct {
 	Finished  time.Time `json:"finished_at"`
 }
 type Report struct {
+	Recheck map[string]string `json:"recheck,omitempty"`
 	Plan
 	Run
 	Verdict      string        `json:"verdict"`

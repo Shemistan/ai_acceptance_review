@@ -1,18 +1,18 @@
 # TaskCheck v3.0 · журнал поставки
 
-Реализованы M0, сквозной прототип M1, ядро M2.1 и маршрутизация M2.4. Статус `blocked` означает, что часть этапа вне текущего задания или требует отдельной живой проверки. Имена будущих тестов плановые. Команды Live требуют отдельного разрешения и синтетического окружения.
+M0 и M1 проверены офлайн. Для M2.1–M2.4 проверен путь от утверждённого реестра через CLI до вердикта на двойниках. Живые проверки вынесены в отдельные цели. Статус `blocked` означает, что для завершения этапа нужна дополнительная работа или внешняя среда. Имена будущих тестов плановые.
 
 | Этап | Статус | Критерии | Команды проверки | Фактический результат | Следующий шаг |
 |---|---|---|---|---|---|
 | M0 | verified_offline | Строгий YAML, доверие, CLI, снимок Git, индекс манифестов, doctor, локальный план | `make build check race` | Сборка, формат, vet, тесты и race прошли. T01–T03 зелёные | Проверить совместимость со сквозным прототипом M1 |
 | M1 | verified_offline | От тикета до кодов §12 на двойнике, слепая сверка, обязательства, Auto, редакции, очередь, SQLite и отчёты | `make build check race test-contracts test-e2e demo` | Проверены 15 T-ID, таблица решений и служебные коды. В статической симуляции APP-312 получен код 20 | M2.1 по отдельному заданию |
-| M2 | blocked | MVP на пяти проектах, семь ролей, два CLI и оба хоста, лимиты, оспаривание, полный повтор | `make check race test-sandbox test-live test-eval` | Проверено ядро M2.1 офлайн | Пройти оставшиеся проверки M2.1–M2.6 |
-| M2.1 | blocked | Первый CLI, приватность, ключ запуска, Go и HTTP в OCI, contacts и members дают 10 → 0 → 20 | `make test-contracts test-backend test-live` | Проверено ядро, полный цикл на стенде в эту работу не входил | Зафиксировать образы, рецепты, три отчёта и fix-prompt |
+| M2 | blocked | MVP на пяти проектах, семь ролей, два CLI и оба хоста, лимиты, оспаривание, полный повтор | `make check race test-sandbox test-live test-eval` | Интеграция review и recheck проверена офлайн | Проверить стенд OCI, браузер и живые интеграции |
+| M2.1 | verified_offline | Go, HTML, JSON, CSV, регрессия по политике, приоритет нарушения и полный повтор | `make test-e2e demo test-backend` | На двойнике contacts и members дали 10, 0 и 20. Контроль T49 проверен. Docker вернул SKIP | Повторить test-backend на Docker |
 | M2.1 · ядро | verified_offline | Адаптеры, Auto, приватность, спор, доставка, отмена и сводка | `go vet ./...`, `go test ./...`, `go test -race ./...` | Офлайн-проверки прошли, включая два формата CLI и конкурентную доставку | Проверить допущенные версии в синтетическом проекте |
 | M2.1 · Live | blocked | Штатный вход, транспорт, модель и изоляция | `TASKCHECK_LIVE=1 TASKCHECK_PROFILE=solo make test-live` | Реальные обращения запрещены для этой задачи | После разрешения повторить для каждого допущенного профиля |
-| M2.2 | blocked | Индекс Go и Web, OpenAPI, подключение и probe, четыре условия orders | `make test-discovery test-backend` | Не запускался | Проверить схемы реестра и сценариев, заморозить операции до тикета |
-| M2.3 | blocked | JS/TS, Chromium, поведение и геометрия web отдельно от PNG на двух ширинах | `make test-web` | Не запускался | Закрепить браузер, шрифты, эталоны и манифест |
-| M2.4 | blocked | learning на одном снимке, разные ученики, повторный вход, независимый API, смена ролей | `make test-fullstack test-routing` | Маршрутизация проверена офлайн. Сквозное исполнение learning вне потока G | Проверить попытки и изоляцию двух пользователей на стенде |
+| M2.2 | verified_offline | Заморозка реестра до тикета, четыре проекции orders, запрет поздней операции | `make test-e2e test-backend` | Проверены оба формата, отсутствие параметра, состав по ID и пробелы при неполном реестре | Повторить test-backend в OCI |
+| M2.3 | blocked | Геометрия, действие и PNG независимо на двух экранах | `make test-e2e test-web` | Web на двойнике дал 10, 0 и 20. Docker вернул SKIP. Нет OCI-браузера и образа Node | Проверить диагностику хоста и рабочее исполнение после подключения OCI-браузера |
+| M2.4 | blocked | Learning на общем снимке, повторный вход, изоляция учеников и независимый API | `make test-e2e test-fullstack` | На двойнике API проверены коды 10, 0 и 20. При обязательном UI остался пробел. Docker вернул SKIP | Проверить контейнер и взаимодействие клиента с API через браузер |
 | M2.4 · Auto | verified_offline | Семь ролей, состав по фактам, обязательные вопросы, воспроизводимость и объяснение | `make test-routing` | T76, T77 и T84 прошли, включая CLI, исправление неполного плана и код 20 | Сопоставить решения с наблюдениями при сквозной проверке |
 | M2.5 | blocked | Второй CLI, обёртки, изоляция контекста, повтор доставки, один профиль и смена оркестратора | `make test-plugins test-host-contracts test-live` | Оба протокола проверены на записях. Хосты и подписки не запускались | Проверить обёртки, записать версии и матрицу совместимости |
 | M2.6 | blocked | 20 пар, 40 контрольных и 160 оценок A–D, разбор качества планов, ручных правок и цен | `make test-eval test-sandbox test-live` | Не запускался | Выпустить docs/evaluation.md и отдельный итог MVP |
@@ -95,6 +95,30 @@ Go 1.27.5, macOS arm64, офлайн-окружение M0. Для проект�
 
 В T77 на границу вердикта переданы одинаковые тестовые наблюдения по всем обязательствам. При наличии эксперта код 0, при исключении обязательной роли код 20. Отдельно проверены повторный пропуск назначения планировщиком, ограниченный бюджет и отказ в передаче исходников всем профилям ревью. Доказательства, полученные от реального исполнителя, в этом потоке не собирались. Вне объёма остались `make test-fullstack` и `TASKCHECK_LIVE=1 TASKCHECK_PROFILE=solo make test-live`. Для них нужны подготовленный стенд и отдельное разрешение на живые вызовы.
 
+## Проверка исполнения в review и recheck · 23 декабря 2026
+
+В `cmd/taskcheck` проверен разбор аргументов и диспетчер CLI. В тесте используются приватные настройки и SQLite, имитация чтения Git-объектов, экспорт снимка в отдельный каталог и тестовый адаптер моделей. Патчи демо применяются к временным копиям через `patch`. Рабочее дерево намеренно пустое. Реестры находятся в [testdata/registries](../testdata/registries/), их контрольные суммы записаны в `SHA256SUMS`. Утверждённые версии хранятся отдельно от кандидата. Учёт самостоятельного переноса требует дополнительного прогона с настоящей моделью.
+
+| Команда | Результат |
+|---|---|
+| `make fmt-check`, `go vet ./...`, `go vet -tags sandbox ./...`, `go vet -tags 'sandbox browser' ./...` | Код 0 |
+| `go test ./...` и `go test -race ./...` с фильтром ниже | Код 0 в обоих прогонах, гонок не обнаружено |
+| `make test-e2e GOFLAGS='-mod=readonly -skip=^TestE2E_'` | Код 0. Все новые офлайн-пути через CLI, включая разные порядки T37, повторное чтение T42, T49 и смену реестра T78 |
+| `make demo` с зависимостью `make examples` | Код 0. [Примеры JSON и Markdown](../examples/reports/) содержат `simulation=true`, `evaluation=false`, `execution=replay`. Утечка даёт 10, полный повтор после исправления даёт 0 с `fixed`, отсутствие строки даёт 20 |
+| `make test-sandbox` | Код 2. Все шесть тестов сообщили SKIP. Песочница запретила подключение к сокету Docker при `GET /version` с `connect: operation not permitted`. Контейнеры и Chrome не запускались. `ALLOW_SKIP=1` допускает пропуск, сохраняя ошибку при падении теста |
+
+Из-за запрета Git-записи пропущены прежние тесты, которые создают репозитории и коммиты во временных каталогах. Для воспроизведения использован Go 1.27.5 с `GOPROXY=off`, `GOTOOLCHAIN=local`, `GOCACHE=$PWD/tmp/gocache` и следующим фильтром.
+
+```sh
+export GOFLAGS='-mod=readonly -skip=^(TestE2E_.*|TestT02_.*|TestLocalDiscovery|TestT03_GitScopes|TestT03_SourceChanged|TestT78_SeparateHistories|TestT36_T41_TestChanges|TestT21_T34_T36_T41_T42_T50_T55_T59_T67_Contacts|TestT45_Members|TestT57_T69_Orders|TestT70_T71_T72_WebAssets|TestT73_T74_T75_Learning|TestT76_ExplainRouting|TestT77_NoPermittedReviewer)$'
+```
+
+Для проверки стенда вернуть `GOFLAGS=-mod=readonly`. Цель `make test-backend` запускает `TestT21_T34_T35_T37_T50_T67_T78_SandboxBackendContacts`, `TestT45_SandboxBackendMembers`, `TestT57_T69_T78_SandboxBackendOrders` и `TestT49_SandboxBackendRecheck`. Для этих тестов и `TestT73_T74_T75_SandboxFullstackLearning` из `make test-fullstack` обязательны `simulation=true` и фактическое исполнение в OCI. Проверяется один ELF сервера со встроенным клиентом. Код 0 для learning относится к API. Отдельная проверка с обязательным UI требует 20 при отсутствии браузерного доказательства. Ввод через форму и перезагрузка страницы в OCI остаются заблокированы.
+
+`make test-web` запускает `TestT70_T71_T72_SandboxWeb`. Без OCI-браузера рабочий результат остаётся 20. Диагностика `TASKCHECK_ALLOW_HOST_BROWSER=1 make test-web` требует Docker и локальный Chrome. Измерения хоста помечаются `isolation_degraded`. Офлайн используются синтетические кадры и заранее подготовленный эталон. Несовместимый или отсутствующий эталон оставляет визуальный пробел при отдельных результатах действия и геометрии.
+
+В матрице `verified_offline` относится к указанным тестам. Для T73–T75 это независимые наблюдения API, для T78 — контроль каталога и изоляции, для T83 — компонентные проверки и запрет зачёта UI по API. Готовность живой интеграции не заявляется.
+
 ## Матрица §17
 
 | ID | Этап | Тест | Статус |
@@ -119,7 +143,7 @@ Go 1.27.5, macOS arm64, офлайн-окружение M0. Для проект�
 | T18 | M3 | `TestT18_ResumeBudget` | blocked |
 | T19 | M3 | `TestT19_RoleInheritance` | blocked |
 | T20 | M3 | `TestT20_ExternalModel` | blocked |
-| T21 | M2 | `TestT21_Contacts` | blocked |
+| T21 | M2 | `TestT21_T34_T35_T37_T50_T67_T78_ReplayContacts`, `TestT21_ReplayExamples`, `TestT21_T51_FreshTestProcess` | verified_offline |
 | T22 | M4 | `TestT22_EventDuplicate` | blocked |
 | T23 | M2 | `TestT23_VisualGap` | blocked |
 | T24 | M2 | `TestT24_Sandbox` | blocked |
@@ -132,30 +156,30 @@ Go 1.27.5, macOS arm64, офлайн-окружение M0. Для проект�
 | T31 | M1 | `TestE2E_T31_StaleInputs` | verified_offline |
 | T32 | M6 | `TestT32_CleanInstall` | blocked |
 | T33 | M1 | `TestT33_CompoundAudit` | verified_offline |
-| T34 | M2 | `TestT34_FormattedPhone` | blocked |
-| T35 | M1 | `TestT35_WeakEvidence` | verified_offline |
-| T36 | M2 | `TestT36_ControlSensitivity` | blocked |
-| T37 | M2 | `TestT37_BlockerOrder` | blocked |
+| T34 | M2 | `TestT21_T34_T35_T37_T50_T67_T78_ReplayContacts`, `TestT34_T59_CSVScopeAndPrivacy` | verified_offline |
+| T35 | M1 | `TestT35_WeakEvidence`, `TestT21_T34_T35_T37_T50_T67_T78_ReplayContacts` | verified_offline |
+| T36 | M2 | `TestT36_T41_KnownDefect`, `TestT49_ReplayFullRecheck` | verified_offline |
+| T37 | M2 | `TestT37_ReplayBlockerOrder`, `TestT21_T34_T35_T37_T50_T67_T78_ReplayContacts` | verified_offline |
 | T38 | M4 | `TestT38_MissingSubject` | blocked |
 | T39 | M1 | `TestT39_ExistingDefect` | verified_offline |
 | T40 | M5 | `TestT40_NewRoute` | blocked |
-| T41 | M2 | `TestT41_StubTest` | blocked |
-| T42 | M2 | `TestT42_ConflictingAttempts` | blocked |
+| T41 | M2 | `TestT41_StubCannotInheritControl`, `TestT36_T41_KnownDefect` | verified_offline |
+| T42 | M2 | `TestT42_ReplayRepeatedRead`, `TestT42_T50_RepeatedIndependentSurfaces` | verified_offline |
 | T43 | M2 Live | `TestT43_CodexContext` (verified_offline), штатный Codex (Live) | blocked |
 | T44 | M2 | `TestT44_HostPrivacy` | verified_offline |
-| T45 | M2 | `TestT45_Members` | blocked |
+| T45 | M2 | `TestT45_ReplayMembers`, `TestT45_AlternateDirectory` | verified_offline |
 | T46 | M4 | `TestT46_CIBuild` | blocked |
 | T47 | M1 | `TestE2E_T47_PlanRevision`, `TestContractPlanEdits` | verified_offline |
 | T48 | M1 | `TestT48_TargetContext` | verified_offline |
-| T49 | M2 | `TestT49_FullRecheck` | blocked |
-| T50 | M2 | `TestT50_CardAPI` | blocked |
+| T49 | M2 | `TestT49_ReplayFullRecheck` | verified_offline |
+| T50 | M2 | `TestT21_T34_T35_T37_T50_T67_T78_ReplayContacts`, `TestT42_T50_RepeatedIndependentSurfaces` | verified_offline |
 | T51 | M2 | `TestT51_GoCache` | blocked |
 | T52 | M2 | `TestT52_FixPrompt` | blocked |
 | T53 | M2 | `TestT53_EvalMetrics` | blocked |
 | T54 | M4 | `TestT54_BundleRevision` | blocked |
-| T55 | M2 | `TestT55_FeatureFlag` | blocked |
+| T55 | M2 | `TestT55_FlagProof` | verified_offline |
 | T56 | M4 | `TestT56_Mutations` | blocked |
-| T57 | M2 | `TestT57_Orders` | blocked |
+| T57 | M2 | `TestT57_T69_T78_ReplayOrders`, `TestT57_T69_SetNotCount` | verified_offline |
 | T58 | M1 | `TestE2E_T58_RequirementsAuthority`, `TestT58_UntrustedCannotPass` | verified_offline |
 | T59 | M2 | `TestT59_CrossRowLeak` | blocked |
 | T60 | M2 | `TestT60_InvalidComparator` | blocked |
@@ -165,23 +189,23 @@ Go 1.27.5, macOS arm64, офлайн-окружение M0. Для проект�
 | T64 | M2 | `TestT64_HostLabels` | verified_offline |
 | T65 | M2 | `TestT65_ContextProbe`, `TestT43_CodexContext` | verified_offline |
 | T66 | M4 | `TestT66_OfflineSources` | blocked |
-| T67 | M2 | `TestT67_ForbiddenExport` | blocked |
+| T67 | M2 | `TestT21_T34_T35_T37_T50_T67_T78_ReplayContacts`, `TestT67_StatusAndNull` | verified_offline |
 | T68 | M1 | `TestT68_PolicyObligations` | verified_offline |
-| T69 | M2 | `TestT69_OrderIdentity` | blocked |
-| T70 | M2 | `TestT70_ButtonClipping` | blocked |
-| T71 | M2 | `TestT71_ReferenceMismatch` | blocked |
-| T72 | M2 | `TestT72_FilterResult` | blocked |
-| T73 | M2 | `TestT73_ProgressPersistence` | blocked |
-| T74 | M2 | `TestT74_StudentIsolation` | blocked |
-| T75 | M2 | `TestT75_AttemptIdentity` | blocked |
+| T69 | M2 | `TestT57_T69_T78_ReplayOrders`, `TestT57_T69_SetNotCount` | verified_offline |
+| T70 | M2 | `TestT70_T71_T72_ReplayWeb`, `TestT70_T71_T72_SeparateVisualAndBehavior` | verified_offline |
+| T71 | M2 | `TestT70_T71_T72_ReplayWeb` | verified_offline |
+| T72 | M2 | `TestT70_T71_T72_ReplayWeb` | verified_offline |
+| T73 | M2 | `TestT73_T74_T75_ReplayLearning`, `TestT73_T74_T75_StateAndIdentity` | verified_offline |
+| T74 | M2 | `TestT73_T74_T75_ReplayLearning`, `TestT73_T74_T75_StateAndIdentity` | verified_offline |
+| T75 | M2 | `TestT73_T74_T75_ReplayLearning`, `TestT75_WrongBuild`, `TestT75_Applicability` | verified_offline |
 | T76 | M2 | `TestT76_AutoSpecialists`, `TestT76_BuiltinRoles`, `TestT76_ScopedQuestions`, `TestT76_ExplainRouting` | verified_offline |
 | T77 | M2 | `TestT77_MandatorySecurity`, `TestT77_PlannerOmission`, `TestT77_NoPermittedReviewer` | verified_offline |
-| T78 | M2 | `TestT78_TransferIsolation` | blocked |
+| T78 | M2 | `TestT78_ReplayRegistryDrift`, `TestT57_T69_T78_ReplayOrders`, `TestT78_CoreIsolation` | verified_offline |
 | T79 | M2 | `TestT79_MonorepoDiscovery` | blocked |
 | T80 | M2 | `TestT80_ServiceApproval` | blocked |
 | T81 | M2 | `TestT81_OpenAPI` | blocked |
 | T82 | M2 | `TestT82_ScenarioTypes` | blocked |
-| T83 | M2 | `TestT83_UnknownStack` | blocked |
+| T83 | M2 | `TestT83_UnknownRoot`, `TestT83_UnknownHTTP`, `TestT83_PublicInterfaceAndMockUI`, `TestT73_T74_T75_ReplayLearning` | verified_offline |
 | T84 | M2 | `TestT84_StableRouting`, `TestT84_CoverageAndLimits`, `TestT84_LocalPriority`, `TestT84_Rejections` | verified_offline |
 | T85 | M2 | `TestT85_TestRegression` | blocked |
 | T86 | M3 | `TestT86_FullCatalog` | blocked |

@@ -15,7 +15,7 @@ import (
 
 	"github.com/Shemistan/taskcheck/internal/config"
 	"github.com/Shemistan/taskcheck/internal/discovery"
-	"github.com/Shemistan/taskcheck/internal/domain"
+
 	"github.com/Shemistan/taskcheck/internal/policy"
 	"github.com/Shemistan/taskcheck/internal/registry"
 	"github.com/Shemistan/taskcheck/internal/report"
@@ -60,7 +60,7 @@ func serviceCommand(ctx context.Context, o options, in io.Reader, out io.Writer,
 	if err != nil {
 		return 2, err
 	}
-	settings := domain.Digest([]any{c.Checks, c.Privacy.Exclude, c.PolicyID})
+	settings := registry.Settings(c)
 	if o.command == "init" && o.has("service") || o.command == "discover" {
 		snap, err := snapshot.Capture(ctx, proc, snapshot.Options{Repo: repo, Scope: "worktree", Exclude: c.Privacy.Exclude, IncludeUntracked: o.has("include-untracked")})
 		if err != nil {

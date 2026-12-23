@@ -15,6 +15,7 @@ import (
 	"github.com/Shemistan/taskcheck/internal/browser"
 	"github.com/Shemistan/taskcheck/internal/evidence"
 	"github.com/Shemistan/taskcheck/internal/imgcmp"
+	"github.com/Shemistan/taskcheck/internal/registry"
 	"github.com/Shemistan/taskcheck/internal/scenario"
 )
 
@@ -31,15 +32,10 @@ type Web struct {
 	Rendering              imgcmp.Rendering // measured platform data, independent of references
 	ReleaseSyntheticFrames bool
 }
-type WebAction struct {
-	Kind            string // navigate, click, insert, present, geometry, screenshot, ids
-	CSS, Role, Name string
-	Clip            browser.Rect
-	Attribute       string
-	IDs             []string // closed vocabulary of synthetic rows
-}
+type WebAction = registry.WebAction
 
-type page interface {
+type page = Page
+type Page interface {
 	Environment() browser.Environment
 	Navigate(context.Context, string) error
 	ByCSS(context.Context, string) (browser.Element, error)
@@ -105,7 +101,7 @@ func (a *attempt) web(ctx context.Context, send exchange) outcome {
 	defer p.Close()
 	a.environment.Environment = p.Environment()
 	if a.environment.Isolation == "host_browser" {
-		a.environment.Execution = "real"
+		a.environment.Execution = "none"
 	}
 	if a.environment.Isolation != "double" && a.environment.Isolation != "host_browser" {
 		return invalid("binding_mismatch")
@@ -266,7 +262,7 @@ func (a *attempt) visual(ctx context.Context, v scenario.Assertion, frame browse
 	}
 	env := frame.Environment
 	if env.Isolation == "host_browser" {
-		env.Execution = "real"
+		env.Execution = "none"
 	}
 	if v.Comparator != "equal_v1" || v.Expected != true || env != a.environment.Environment {
 		return invalid("binding_mismatch")

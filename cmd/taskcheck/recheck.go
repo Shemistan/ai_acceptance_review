@@ -32,9 +32,9 @@ func (s *session) recheck(ctx context.Context) (int, error) {
 	if s.get("format") == "host-summary" && (!hostAllowed(ctx, saved) || b.ConfigPath != "") {
 		return 2, errors.New("policy_denied")
 	}
-	if saved.Plan.Revision != 1 || slices.Contains(b.Refs, "-") || s.has("config repo bundle pr") ||
-		!s.only("request-id full format out non-interactive head base scope include-untracked") {
-		return 2, errors.New("unsupported: recheck requires an unedited local plan and file inputs")
+	if slices.Contains(b.Refs, "-") || s.has("config repo bundle pr") ||
+		!s.only("request-id full format out non-interactive head base scope include-untracked checks") {
+		return 2, errors.New("unsupported: recheck requires a local plan and file inputs")
 	}
 	o := s.options
 	o.command = "review"
@@ -76,7 +76,9 @@ func (s *session) recheck(ctx context.Context) (int, error) {
 	set("orchestrator", saved.Config.Orchestration.Orchestrator)
 	set("reviewers", strings.Join(saved.Config.Orchestration.Reviewers, ","))
 	set("mode", "auto")
-	set("checks", saved.Config.Checks.Mode)
+	if !o.has("checks") {
+		set("checks", saved.Config.Checks.Mode)
+	}
 	set("timeout", saved.Config.Limits.RunTimeout)
 	set("max-calls", strconv.Itoa(saved.Config.Limits.MaxCalls))
 	set("max-parallel", strconv.Itoa(saved.Config.Limits.Parallel))

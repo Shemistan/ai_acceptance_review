@@ -53,6 +53,9 @@ func (a *attempt) tests(ctx context.Context, s *stand) outcome {
 	if err != nil {
 		return gap("environment_error")
 	}
+	if a.environment.Isolation == "oci" {
+		a.environment.Execution = "real"
+	}
 	exit, err := c.Wait(ctx)
 	if err != nil {
 		return gap("environment_error")

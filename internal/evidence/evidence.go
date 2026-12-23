@@ -70,12 +70,7 @@ type Scope struct {
 	PlanDigest string `json:"scenario_digest"`
 }
 
-type Environment struct {
-	browser.Environment
-	BuildLocation string `json:"build_location"`
-	ImageDigest   string `json:"image_digest"`
-	Toolchain     string `json:"toolchain"`
-}
+type Environment = domain.Environment
 
 type Test struct {
 	Name   string `json:"name"`
@@ -144,7 +139,8 @@ type Observation struct {
 }
 
 func (o Observation) Domain() domain.Observation {
-	return domain.Observation{Obligation: o.Obligation, Snapshot: o.SnapshotID, Subject: o.Subject, Sample: o.Sample, Result: o.Result, Evidence: slices.Clone(o.Evidence), Kind: o.Kind, Verified: o.Verified && o.Environment.Isolation == "oci" && o.Sample == "candidate"}
+	actual, _ := json.Marshal(o.Actual)
+	return domain.Observation{Scenario: o.Scenario, Assertion: o.Assertion, Attempt: o.Attempt, Actor: o.Actor, Session: o.Session, Comparator: o.Comparator, Expected: o.Expected, Actual: actual, Environment: &o.Environment, Reason: o.ReasonCode, Unstable: o.Unstable, Obligation: o.Obligation, Snapshot: o.SnapshotID, Subject: o.Subject, Sample: o.Sample, Result: o.Result, Evidence: slices.Clone(o.Evidence), Kind: o.Kind, Verified: o.Verified && o.Environment.Isolation == "oci" && o.Sample == "candidate"}
 }
 
 type Evidence struct {

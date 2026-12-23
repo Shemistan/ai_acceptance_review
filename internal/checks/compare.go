@@ -165,6 +165,9 @@ func (h *httpRun) evaluate(ctx context.Context, v scenario.Assertion, op registr
 		return gap("limit_reached")
 	}
 	if v.Comparator == "phone_digits_v1" {
+		if expected == "$fixture" {
+			expected = b.FixtureValue
+		}
 		phone, ok := expected.(string)
 		if !ok || phone == "" || b.RowKey == "" || b.VerifyRole == "" || b.VerifyPath == "" || b.IDPointer == "" || b.ValuePointer == "" {
 			return invalid("fixture_error")

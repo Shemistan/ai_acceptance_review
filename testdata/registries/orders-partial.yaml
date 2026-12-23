@@ -1,0 +1,54 @@
+schema_version: 1
+version: 1
+subject_id: "main"
+service_id: "orders"
+processes:
+  - unit_id: "app"
+    build: ["go", "build", "."]
+    start: ["./server", "-addr", ":8080"]
+    readiness: "/me"
+    depends_on: []
+stop_order: ["app"]
+roles: {"reader": "session"}
+fixtures: ["synthetic"]
+cleanup: "dispose"
+probe_writes: false
+transport:
+  identities:
+    reader: {"headers": {"X-Role": ["reader"]}, "path": "/me", "role_pointer": "/role", "subject_pointer": "/id"}
+  operations: {"list-orders": {"unpaged": true, "column": {"ids": "id"}}}
+  allow_writes: true
+  fixtures: {"headers": {"X-Role": ["fixture"]}, "id": "id", "owner": "owner"}
+checks:
+  - check_id: "orders-http"
+    executor: "http"
+    image: "scratch@sha256:fd02659ff7d1e52de84cf5736746ced5b0334b479b1da71d24e4c5021b1dcfcb"
+    env: []
+    limits: {"max_steps": 64, "max_rows": 100, "timeout_seconds": 120}
+    first: ["seed-order", "list-orders"]
+    operations:
+      - operation_id: "seed-order"
+        effect: "fixture_write"
+        surface: "fixture"
+        method: "POST"
+        path: "/fixtures/orders"
+        roles: ["reader"]
+        inputs: {"state": {"type": "string", "required": true, "enum": ["active", "archived"]}}
+        outputs: {"id": "string"}
+        comparators: []
+        preconditions: []
+        probe: false
+        next: ["seed-order", "list-orders"]
+      - operation_id: "list-orders"
+        effect: "read"
+        surface: "http_json"
+        method: "GET"
+        path: "/orders"
+        roles: ["reader"]
+        inputs: {"include_archived": {"type": "boolean", "required": false}}
+        outputs: {"ids": "array<string>"}
+        comparators: ["id_set_equal_v1"]
+        preconditions: ["reader_verified", "complete", "fixture_verified"]
+        probe: false
+        extract: {"ids": "/id"}
+        next: ["seed-order", "list-orders"]

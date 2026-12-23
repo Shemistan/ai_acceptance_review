@@ -35,6 +35,10 @@ type Ledger interface {
 }
 
 type Engine struct {
+	Catalogs planner.Catalogs
+	Checks   *Execution
+	Previous *Saved
+
 	Ledger              Ledger
 	Provider            providers.Provider
 	Now                 func() time.Time
@@ -51,6 +55,7 @@ type Binding struct {
 	Required, Only                               []string
 }
 type Saved struct {
+	Edits        []planner.Patch `json:",omitempty"`
 	Plan         domain.Plan
 	Binding      Binding
 	Config       config.Config
@@ -252,6 +257,7 @@ func (e Engine) extract(ctx context.Context, p *domain.Plan, docs []source.Docum
 }
 func (e Engine) Build(ctx context.Context, req Request, b Binding) (Saved, error) {
 	_, simulation := e.Provider.(*providers.Fake)
+	simulation = simulation || b.DemoPath != ""
 	clean := modelSnapshot(*req.Snapshot, e.Config.Privacy.Exclude)
 	req.Snapshot = &clean
 	p := domain.Plan{ID: e.PlanID, Version: 1, Revision: 1, Budget: e.Budget, Mode: "auto", Simulation: simulation, ReviewType: "acceptance", Snapshot: req.Snapshot.ID, Subjects: []snapshot.Snapshot{*req.Snapshot}, Sources: req.Sources, Limits: req.Config.Limits}
@@ -284,7 +290,11 @@ func (e Engine) Build(ctx context.Context, req Request, b Binding) (Saved, error
 		}
 	}
 	p.Discovery = <-index
+	p.Registries = e.Catalogs.Digests()
 	facts := routing.Profile(&p)
+	for id := range e.Catalogs {
+		facts.Services = append(facts.Services, id)
+	}
 	rules := planner.Rules(&p, facts, req.Policy)
 	planner.Prepare(&p, req.Roles, rules, req.Config.Checks)
 	pool := routing.Pool(ctx, e.Config, e.Provider)
@@ -303,6 +313,7 @@ func (e Engine) Build(ctx context.Context, req Request, b Binding) (Saved, error
 	}
 	if e.Config.Checks.Mode != "off" {
 		packet.Checks = e.Config.Checks.Allowed
+		packet.Catalog = e.Catalogs.Offer(packet.Checks)
 	}
 	var resp routing.Response
 	var deps []string
@@ -332,6 +343,13 @@ func (e Engine) Build(ctx context.Context, req Request, b Binding) (Saved, error
 			if err == nil || errors.Is(err, routing.ErrIncomplete) {
 				partial = resp
 			}
+			if err == nil && len(packet.Catalog) > 0 {
+				for _, s := range resp.Scenarios {
+					if _, problem := e.Catalogs.Compile(p, s, rules, packet.Checks); problem != nil {
+						return problem
+					}
+				}
+			}
 			return err
 		}}
 		reason, err := e.service(ctx, &c)
@@ -357,11 +375,13 @@ func (e Engine) Build(ctx context.Context, req Request, b Binding) (Saved, error
 		break
 	}
 	p.Scenarios = resp.Scenarios
+	e.retain(&p, b, rules)
 	slices.SortFunc(p.Scenarios, func(a, b domain.Scenario) int { return cmp.Compare(a.ID, b.ID) })
 	for _, s := range p.Scenarios {
 		p.Checks = append(p.Checks, s.Check)
 	}
 	p.Checks = domain.Sorted(p.Checks)
+	e.Catalogs.Bind(&p, rules, packet.Checks)
 	var err error
 	dbctx := context.WithoutCancel(ctx)
 	if p.Estimate, err = e.Ledger.Usage(dbctx, e.Budget); err != nil {
@@ -369,7 +389,7 @@ func (e Engine) Build(ctx context.Context, req Request, b Binding) (Saved, error
 	}
 	routing.Offer(&p, pool, req.Only, e.Config.Profiles)
 	routing.Resources{Profiles: e.Config.Profiles}.Auto(&p, resp, pool, req.Only)
-	p.Digest = domain.Digest([]any{"inputs-v1", b, p.Snapshot, p.Sources, e.Config, req.Policy, p.Criteria, p.Audit, p.Obligations, p.Assignments, p.Scenarios, p.Review, p.ProfileFacts, roles.Builtin, prompts.Service, prompts.Review})
+	p.Digest = domain.Digest([]any{"inputs-v1", b, p.Registries, p.Snapshot, p.Sources, e.Config, req.Policy, p.Criteria, p.Audit, p.Obligations, p.Assignments, p.Scenarios, p.Review, p.ProfileFacts, roles.Builtin, prompts.Service, prompts.Review})
 	jobs, err := e.Ledger.Jobs(dbctx, e.Run)
 	// An invalid format consumes a call. A validated replacement satisfies
 	// the original purpose and leaves the failed attempt in the audit trail.
@@ -383,5 +403,9 @@ func (e Engine) Build(ctx context.Context, req Request, b Binding) (Saved, error
 			}
 		}
 	}
-	return Saved{p, b, e.Config, rules, jobs}, err
+	var edits []planner.Patch
+	if e.Previous != nil && p.Edit != nil {
+		edits = e.Previous.Edits
+	}
+	return Saved{Edits: edits, Plan: p, Binding: b, Config: e.Config, Rules: rules, PlanningJobs: jobs}, err
 }

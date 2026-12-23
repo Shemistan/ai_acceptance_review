@@ -7,6 +7,7 @@
     "version": {"type":"integer","minimum":1,"maximum":1000000},
     "subject_id": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
     "service_id": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+    "transport": {"$ref":"urn:taskcheck:v1:transport"},
     "processes": {
       "type": "array",
       "items": {
@@ -59,6 +60,7 @@
         "type": "object",
         "properties": {
           "check_id": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+          "test_name": {"type":"string","pattern":"^Test[A-Za-z0-9_]+$"},
           "executor": {"type":"string","enum":["http","browser","go"]},
           "image": {"type":"string","pattern":"^[a-zA-Z0-9./:_-]+@sha256:[0-9a-f]{64}$","maxLength":512},
           "env": {
@@ -81,11 +83,11 @@
           "first": {
             "type": "array",
             "items": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
-            "minItems": 1,
+            "minItems": 0,
             "maxItems": 1024,
             "uniqueItems": true
           },
-          "operations": {"type":"array","items":{"$ref":"urn:taskcheck:v1:operation"},"minItems":1,"maxItems":1024}
+          "operations": {"type":"array","items":{"$ref":"urn:taskcheck:v1:operation"},"minItems":0,"maxItems":1024}
         },
         "required": ["check_id","executor","image","env","limits","first","operations"],
         "additionalProperties": false

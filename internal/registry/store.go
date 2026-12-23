@@ -98,6 +98,10 @@ func (f Files) Load(ctx context.Context, id string) (Approval, error) {
 	if err = ctx.Err(); err != nil {
 		return a, err
 	}
+	return f.load(name, id)
+}
+func (f Files) load(name, id string) (Approval, error) {
+	var a Approval
 	root, err := f.directory(false)
 	if err != nil {
 		return a, err
@@ -117,7 +121,8 @@ func (f Files) Load(ctx context.Context, id string) (Approval, error) {
 	if err = schemas.Decode(data, &a); err != nil {
 		return Approval{}, err
 	}
-	if a.Project != f.project || a.Service.ID != id || a.Digest != a.Service.Digest() || a.Author == "" || a.At.IsZero() || a.Settings == "" {
+	expected, err := f.filename(a.Service.ID)
+	if err != nil || expected != name || a.Project != f.project || id != "" && a.Service.ID != id || a.Digest != a.Service.Digest() || a.Author == "" || a.At.IsZero() || a.Settings == "" {
 		return Approval{}, errors.New("registry binding mismatch")
 	}
 	return a, a.Service.Validate()
@@ -193,4 +198,32 @@ func WriteDraft(w io.Writer, s Service) error {
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
 	return enc.Encode(s)
+}
+
+// Approved includes custom service IDs as well as discovery-generated IDs.
+// Each file must still match its project, hashed filename and active grants.
+func (f Files) Approved(ctx context.Context, settings string) []Approval {
+	root, err := f.directory(false)
+	if err != nil {
+		return nil
+	}
+	defer root.Close()
+	entries, err := os.ReadDir(root.Name())
+	if err != nil {
+		return nil
+	}
+	var list []Approval
+	for _, entry := range entries {
+		if ctx.Err() != nil {
+			break
+		}
+		if len(entry.Name()) != 69 || filepath.Ext(entry.Name()) != ".json" {
+			continue
+		}
+		a, err := f.load(entry.Name(), "")
+		if err == nil && a.Settings == settings {
+			list = append(list, a)
+		}
+	}
+	return list
 }

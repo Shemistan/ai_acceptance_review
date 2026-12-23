@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -29,6 +30,14 @@ func (c *Client) ImagePresent(ctx context.Context, id string) (bool, error) {
 	return image.ID == id, nil
 }
 
+const scratchDockerfile = "FROM scratch\nCOPY candidate /candidate\nENTRYPOINT [\"/candidate\"]\n"
+
+// ScratchTemplate identifies the only approved build template. The resulting
+// OCI image digest depends on the candidate and is recorded on each attempt.
+func ScratchTemplate() string {
+	return fmt.Sprintf("scratch@sha256:%x", sha256.Sum256([]byte(scratchDockerfile)))
+}
+
 // Never accept a Dockerfile, tar paths or build switches from a snapshot.
 func (c *Client) BuildImageFromScratch(ctx context.Context, binary []byte, l sandbox.Labels) (string, error) {
 	if err := l.Validate(); err != nil {
@@ -43,7 +52,7 @@ func (c *Client) BuildImageFromScratch(ctx context.Context, binary []byte, l san
 		name string
 		data []byte
 	}{
-		{"Dockerfile", []byte("FROM scratch\nCOPY candidate /candidate\nENTRYPOINT [\"/candidate\"]\n")},
+		{"Dockerfile", []byte(scratchDockerfile)},
 		{"candidate", binary},
 	}
 	for _, f := range files {

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -43,11 +44,18 @@ func openSession(o options, in io.Reader, out io.Writer, proc runner.Process) (*
 	if err != nil {
 		return nil, err
 	}
-	db, err := store.Open(root, time.Now)
+	now, newID := o.now, o.newID
+	if now == nil {
+		now = time.Now
+	}
+	if newID == nil {
+		newID = rand.Text
+	}
+	db, err := store.Open(root, now)
 	if err != nil {
 		return nil, err
 	}
-	return &session{o, db, proc, in, out, time.Now, rand.Text}, nil
+	return &session{o, db, proc, in, out, now, newID}, nil
 }
 func (s *session) terminal() bool {
 	f, ok := s.in.(*os.File)
@@ -164,6 +172,9 @@ func startReview(ctx context.Context, o options, in io.Reader, out io.Writer, pr
 		}
 		b.DemoHash = domain.Digest(raw)
 		provider, err = providers.NewFake(raw)
+		if o.demoProvider != nil {
+			provider = o.demoProvider
+		}
 		if err != nil {
 			return 2, err
 		}
@@ -245,6 +256,9 @@ func (s *session) loadPlan(ctx context.Context, id string) (app.Saved, string, e
 func (s *session) fresh(ctx context.Context, saved app.Saved) (snapshot.Snapshot, string) {
 	b := saved.Binding
 	state := "current"
+	if !maps.Equal(saved.Plan.Registries, catalogs(ctx, b, saved.Config).Digests()) {
+		state = "changed"
+	}
 	unknown := func(err error) {
 		if errors.Is(err, os.ErrNotExist) || errors.Is(err, snapshot.ErrChanged) {
 			state = "changed"
@@ -419,6 +433,9 @@ func stored(ctx context.Context, o options, in io.Reader, out io.Writer, proc ru
 			return 2, store.ErrConflict
 		}
 		provider, err = providers.NewFake(raw)
+		if o.demoProvider != nil {
+			provider = o.demoProvider
+		}
 		if err != nil {
 			return 2, err
 		}

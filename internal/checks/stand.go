@@ -11,8 +11,10 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"testing"
 	"time"
 
+	"github.com/Shemistan/taskcheck/internal/browser"
 	"github.com/Shemistan/taskcheck/internal/checks/probe"
 	"github.com/Shemistan/taskcheck/internal/gobuild"
 	"github.com/Shemistan/taskcheck/internal/sandbox"
@@ -140,4 +142,14 @@ func (s *stand) start(ctx context.Context, r Runner, args []string) error {
 		return resp, nil
 	}
 	return nil
+}
+
+// Replay supplies a test transport for the probe and the browser session.
+// The engine must still be a double, and cannot issue production evidence.
+func (r *Runner) Replay(channel cipher.AEAD, open func(context.Context, browser.Config) (Page, error)) {
+	if !testing.Testing() {
+		panic("replay requires go test")
+	}
+	r.Probe = &Probe{r.Arch, []byte("probe-double"), channel}
+	r.openPage = open
 }

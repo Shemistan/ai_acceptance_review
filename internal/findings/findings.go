@@ -14,6 +14,9 @@ func New(c domain.Candidate, job string) domain.Finding {
 	norm := func(s string) string { return strings.ToLower(strings.Join(strings.Fields(s), " ")) }
 	l := c.Location
 	key := []string{l.Subject, path.Clean(l.Path), strings.TrimSpace(l.Symbol), norm(c.Condition), norm(c.Cause)}
+	if job == "kernel" && l.Side == "evidence" {
+		key[1] = ""
+	}
 	if norm(c.Cause) == "" || norm(c.Condition) == "" {
 		key = append(key, c.Actual, c.Expected, strings.Join(domain.Sorted(c.Criteria), ","))
 	}

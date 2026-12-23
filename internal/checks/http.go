@@ -34,35 +34,9 @@ type Recipe struct {
 	Web         Web
 }
 
-type Identity struct {
-	Header                            http.Header
-	Login, LoginField, Cookie         string
-	Path, RolePointer, SubjectPointer string
-	Flags                             map[string]bool // identity response JSON pointer -> required value
-	Anonymous                         bool
-}
-
-type Fixtures struct {
-	Header http.Header
-	// A POST creates a row. GET on the same registered path lists all rows.
-	ID, Owner string
-}
-
-type Binding struct {
-	Delimiter rune
-	RowKey    string
-	// An independently authorized read confirms the synthetic identifier/value.
-	VerifyRole, VerifyPath, IDPointer, ValuePointer string
-	// Correlation applies only to successful payloads, never to a denied status.
-	ActorPointer                                string
-	Fields                                      map[string]string
-	AttemptPointer, AttemptHeader, FinalPointer string
-	AttemptState                                string
-	// Projection of a field across a complete JSON array of records.
-	Column map[string]string
-	// Only a complete, unpaged collection may establish set equality.
-	Unpaged bool
-}
+type Identity = registry.Identity
+type Fixtures = registry.Fixtures
+type Binding = registry.Binding
 
 type session struct {
 	actor, subject, role string

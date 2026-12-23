@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Shemistan/taskcheck/internal/app"
+	"github.com/Shemistan/taskcheck/internal/providers"
 	"github.com/Shemistan/taskcheck/roles"
 )
 
@@ -33,11 +35,15 @@ var commands = map[string]string{
 }
 
 type options struct {
-	diag    io.Writer
-	parent  string
-	command string
-	flags   map[string][]string
-	args    []string
+	now          func() time.Time
+	newID        func() string
+	execution    app.Execution
+	demoProvider providers.Provider
+	diag         io.Writer
+	parent       string
+	command      string
+	flags        map[string][]string
+	args         []string
 }
 
 func (o options) get(k string) string {

@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:transport",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["identities"],
+  "properties": {
+    "allow_writes": {"type":"boolean"},
+    "identities": {"type":"object","additionalProperties":{
+      "type":"object","additionalProperties":false,
+      "properties":{
+        "headers":{"$ref":"#/$defs/headers"},
+        "login":{"type":"string"}, "login_field":{"type":"string"}, "cookie":{"type":"string"},
+        "path":{"type":"string"}, "role_pointer":{"type":"string"}, "subject_pointer":{"type":"string"},
+        "flags":{"type":"object","additionalProperties":{"type":"boolean"}}, "anonymous":{"type":"boolean"}
+      }
+    }},
+    "fixtures": {
+      "type":"object","additionalProperties":false,"required":["headers","id","owner"],
+      "properties":{"headers":{"$ref":"#/$defs/headers"},"id":{"type":"string"},"owner":{"type":"string"}}
+    },
+    "operations": {"type":"object","additionalProperties":{
+      "type":"object","additionalProperties":false,
+      "properties":{
+        "delimiter":{"type":"integer","minimum":1,"maximum":1114111}, "row_key":{"type":"string"},
+        "verify_role":{"type":"string"}, "verify_path":{"type":"string"}, "id_pointer":{"type":"string"},
+        "value_pointer":{"type":"string"}, "fixture_value":{"type":"string"}, "actor_pointer":{"type":"string"},
+        "attempt_pointer":{"type":"string"}, "attempt_header":{"type":"string"}, "final_pointer":{"type":"string"},
+        "attempt_state":{"type":"string"}, "unpaged":{"type":"boolean"},
+        "column":{"type":"object","additionalProperties":{"type":"string"}},
+        "fields":{"type":"object","additionalProperties":{"type":"string"}}
+      }
+    }},
+    "web": {
+      "type":"object","additionalProperties":false,"required":["ready","assets","operations","viewports"],
+      "properties":{
+        "ready":{"type":"string","minLength":1}, "assets":{"type":"array","items":{"type":"string"}},
+        "viewports":{"type":"object","additionalProperties":{
+          "type":"object","required":["width","height"],"additionalProperties":false,
+          "properties":{"width":{"type":"integer","minimum":1,"maximum":4096},"height":{"type":"integer","minimum":1,"maximum":4096}}
+        }},
+        "operations":{"type":"object","additionalProperties":{
+          "type":"object","required":["kind"],"additionalProperties":false,
+          "properties":{
+            "kind":{"enum":["navigate","click","insert","present","geometry","screenshot","ids"]},
+            "css":{"type":"string"}, "role":{"type":"string"}, "name":{"type":"string"}, "attribute":{"type":"string"},
+            "ids":{"type":"array","items":{"type":"string"},"uniqueItems":true},
+            "clip":{"type":"object","additionalProperties":false,"properties":{
+              "x":{"type":"number"},"y":{"type":"number"},"width":{"type":"number"},"height":{"type":"number"}
+            }}
+          }
+        }}
+      }
+    }
+  },
+  "$defs":{"headers":{"type":"object","additionalProperties":{"type":"array","items":{"type":"string"}}}}
+}

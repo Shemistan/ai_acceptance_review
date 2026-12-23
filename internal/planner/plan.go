@@ -12,6 +12,7 @@ import (
 )
 
 type Packet struct {
+	Catalog        []Catalog           `json:"catalog,omitempty"`
 	Work           []string            `json:"work_types"`
 	Areas          []string            `json:"areas"`
 	Facts          map[string][]string `json:"profile_facts"`
@@ -42,7 +43,11 @@ func Rules(p *domain.Plan, facts policy.Conditions, project policy.Project) []po
 }
 func Prepare(p *domain.Plan, roles []string, rules []policy.Rule, opts config.Checks) {
 	service := ""
-	if len(p.Discovery.Apps) == 1 {
+	if len(p.Registries) == 1 {
+		for id := range p.Registries {
+			service = id
+		}
+	} else if len(p.Discovery.Apps) == 1 && len(p.Registries) == 0 {
 		service = p.Discovery.Apps[0]
 	}
 	criteria := p.Criteria
@@ -65,6 +70,11 @@ func Prepare(p *domain.Plan, roles []string, rules []policy.Rule, opts config.Ch
 			continue
 		}
 		code := "executor_unavailable"
+		if opts.Mode == "off" {
+			code = "checks_off"
+		} else if len(p.Registries) > 0 {
+			code = "missing_operation"
+		}
 		if o.Entry != "" && (opts.Mode == "off" || !slices.Contains(opts.Allowed, o.Entry)) {
 			code = "policy_denied"
 		}

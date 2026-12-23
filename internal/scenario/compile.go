@@ -26,12 +26,14 @@ type Session struct {
 	Method string `json:"method"`
 }
 type Action struct {
-	ID        string         `json:"step_id"`
-	Operation string         `json:"operation_id"`
-	Actor     string         `json:"actor_ref,omitempty"`
-	Session   string         `json:"session_ref,omitempty"`
-	Args      map[string]any `json:"args"`
-	short     bool
+	Requires    []string       `json:"requires,omitempty"`
+	Independent string         `json:"independent_of,omitempty"`
+	ID          string         `json:"step_id"`
+	Operation   string         `json:"operation_id"`
+	Actor       string         `json:"actor_ref,omitempty"`
+	Session     string         `json:"session_ref,omitempty"`
+	Args        map[string]any `json:"args"`
+	short       bool
 }
 
 func (a *Action) UnmarshalJSON(data []byte) error {

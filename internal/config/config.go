@@ -83,7 +83,11 @@ type Limits struct {
 	MaxCost     *float64 `json:"max_cost_usd"`
 	CostPolicy  string   `json:"cost_policy"`
 }
+type Engine struct {
+	Socket string `json:"socket,omitempty"`
+}
 type Checks struct {
+	Engine    Engine   `json:"engine,omitzero"`
 	Mode      string   `json:"mode"`
 	Allowed   []string `json:"allowed"`
 	Generated bool     `json:"generated_tests"`

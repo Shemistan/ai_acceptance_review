@@ -21,13 +21,14 @@ import (
 )
 
 type ReviewPacket struct {
-	Snapshot    string              `json:"snapshot_id"`
-	Questions   []domain.Question   `json:"questions"`
-	Criteria    []domain.Criterion  `json:"criteria"`
-	Scenarios   []domain.Scenario   `json:"scenarios"`
-	Obligations []domain.Obligation `json:"obligations"`
-	Changes     []snapshot.Change   `json:"changes"`
-	Files       map[string]string   `json:"files"`
+	Observations []domain.Observation `json:"observations,omitempty"`
+	Snapshot     string               `json:"snapshot_id"`
+	Questions    []domain.Question    `json:"questions"`
+	Criteria     []domain.Criterion   `json:"criteria"`
+	Scenarios    []domain.Scenario    `json:"scenarios"`
+	Obligations  []domain.Obligation  `json:"obligations"`
+	Changes      []snapshot.Change    `json:"changes"`
+	Files        map[string]string    `json:"files"`
 }
 type ReviewResult struct {
 	Version     int                `json:"schema_version"`
@@ -44,16 +45,18 @@ func (r ReviewResult) Check(packet ReviewPacket) error {
 		}
 		loc := c.Location
 		body, ok := packet.Files[loc.Path]
-		if !ok || loc.Subject != "main" || loc.Side != "head" || loc.Line < 1 || loc.Line > 1+strings.Count(strings.TrimSuffix(body, "\n"), "\n") || len(c.Evidence) > 0 {
+		if !ok || loc.Subject != "main" || loc.Side != "head" || loc.Line < 1 || loc.Line > 1+strings.Count(strings.TrimSuffix(body, "\n"), "\n") || slices.ContainsFunc(c.Evidence, func(id string) bool {
+			return !slices.ContainsFunc(packet.Observations, func(v domain.Observation) bool { return slices.Contains(v.Evidence, id) })
+		}) {
 			return errors.New("unissued evidence or location")
 		}
 	}
 	return nil
 }
 
-func reviewPacket(p domain.Plan, a domain.Assignment, s snapshot.Snapshot) (ReviewPacket, []string) {
+func reviewPacket(p domain.Plan, a domain.Assignment, s snapshot.Snapshot, observations ...domain.Observation) (ReviewPacket, []string) {
 	b := routing.Project(p, a)
-	packet := ReviewPacket{Snapshot: s.ID, Questions: b.Questions, Criteria: b.Criteria, Scenarios: b.Scenarios, Obligations: b.Obligations, Files: map[string]string{}}
+	packet := ReviewPacket{Observations: observations, Snapshot: s.ID, Questions: b.Questions, Criteria: b.Criteria, Scenarios: b.Scenarios, Obligations: b.Obligations, Files: map[string]string{}}
 	relevant := func(name string) bool {
 		ext := path.Ext(name)
 		switch a.Role {
@@ -128,8 +131,9 @@ func reviewPacket(p domain.Plan, a domain.Assignment, s snapshot.Snapshot) (Revi
 
 func (e Engine) Review(ctx context.Context, saved Saved, s snapshot.Snapshot) (domain.Report, error) {
 	dbctx := context.WithoutCancel(ctx)
-	s = modelSnapshot(s, e.Config.Privacy.Exclude)
+	modelInput := modelSnapshot(s, e.Config.Privacy.Exclude)
 	p := saved.Plan
+	p.Assignments = slices.Clone(p.Assignments)
 	q := runner.Queue{Parallel: p.Limits.Parallel, ProfileLimits: map[string]int{}}
 	for id, v := range e.Config.Profiles {
 		q.ProfileLimits[id] = v.MaxParallel
@@ -150,7 +154,8 @@ func (e Engine) Review(ctx context.Context, saved Saved, s snapshot.Snapshot) (d
 		}
 		return nil
 	}}}
-	limitations := append(slices.Clone(p.Discovery.Gaps), "Только статический разбор. Сборка и исполнение проверок недоступны.")
+	measurements := e.measure(ctx, saved, &p, s)
+	limitations := append(slices.Clone(p.Discovery.Gaps), measurements.limitations...)
 	seenRoles := map[string]int{}
 	for i, a := range p.Assignments {
 		w := &worklist[i]
@@ -158,7 +163,24 @@ func (e Engine) Review(ctx context.Context, saved Saved, s snapshot.Snapshot) (d
 		if size := e.Config.Profiles[a.Profile].ContextBytes; size > 0 {
 			bounded.Limits.InputBytes = min(size, p.Limits.InputBytes)
 		}
-		packet, omitted := reviewPacket(bounded, a, s)
+		var observations []domain.Observation
+		classes := e.Config.Profiles[a.Profile].DataClasses
+		if classes == nil || slices.Contains(classes, "artifacts") {
+			for _, v := range measurements.observations {
+				if v.Sample == "candidate" && slices.Contains(a.Obligations, v.Obligation) {
+					if v.Environment != nil {
+						env := *v.Environment
+						env.Browser.Binary = ""
+						v.Environment = &env
+					}
+					observations = append(observations, v)
+				}
+			}
+		}
+		if len(observations) > 0 {
+			p.Assignments[i].Limitations = slices.DeleteFunc(slices.Clone(a.Limitations), func(reason string) bool { return reason == "static_only" })
+		}
+		packet, omitted := reviewPacket(bounded, a, modelInput, observations...)
 		limitations = append(limitations, omitted...)
 		if len(omitted) > 0 {
 			p.Gaps = append(p.Gaps, domain.Missing("input", a.Role, "input_limit", "Пропущены фрагменты", "Уточнить область проверки"))
@@ -233,7 +255,11 @@ func (e Engine) Review(ctx context.Context, saved Saved, s snapshot.Snapshot) (d
 	if errors.Is(ctx.Err(), context.Canceled) {
 		return domain.Report{}, ctx.Err()
 	}
-	r := verdict.Evaluate(verdict.Input{Plan: p, Jobs: jobs, Findings: fs, BlockSeverities: e.Config.Verdict.Block, Freshness: freshness, Now: e.Now()})
+	var parent *domain.Report
+	if e.Checks != nil {
+		parent = e.Checks.Parent
+	}
+	r := verdict.Evaluate(verdict.Input{Parent: parent, Plan: p, Observations: measurements.observations, Evidence: measurements.evidence, Jobs: jobs, Findings: fs, BlockSeverities: e.Config.Verdict.Block, Freshness: freshness, Now: e.Now()})
 	r.Limitations = domain.Sorted(limitations)
 	for _, g := range r.Gaps {
 		if g.Required {
@@ -245,5 +271,8 @@ func (e Engine) Review(ctx context.Context, saved Saved, s snapshot.Snapshot) (d
 	}
 	r.Next = domain.Sorted(r.Next)
 	r.Usage, err = e.Ledger.Usage(dbctx, e.Budget)
+	r.Execution = measurements.execution
+	r.Usage.Checks = measurements.ran
+	r.Coverage.Skipped = len(p.Scenarios) - measurements.ran
 	return r, err
 }

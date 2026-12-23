@@ -13,6 +13,7 @@ import (
 
 	"github.com/Shemistan/taskcheck/internal/app"
 	"github.com/Shemistan/taskcheck/internal/domain"
+	"github.com/Shemistan/taskcheck/internal/evidence"
 	"github.com/Shemistan/taskcheck/internal/planner"
 	"github.com/Shemistan/taskcheck/internal/policy"
 	"github.com/Shemistan/taskcheck/internal/providers"
@@ -109,8 +110,13 @@ func (s *session) perform(ctx context.Context, a store.Action, saved app.Saved, 
 			return code, err
 		}
 	}
-	engine := app.Engine{Ledger: s.db, Provider: provider, Config: saved.Config, Run: id, PlanID: a.Plan, Budget: a.Budget, Now: s.now, Freshness: func() string { _, fresh := s.fresh(dbctx, saved); return fresh }}
+	engine := app.Engine{Catalogs: catalogs(work, saved.Binding, saved.Config), Checks: &s.execution, Ledger: s.db, Provider: provider, Config: saved.Config, Run: id, PlanID: a.Plan, Budget: a.Budget, Now: s.now, Freshness: func() string { _, fresh := s.fresh(dbctx, saved); return fresh }}
 	if a.Checksum == "" || patch != nil {
+		if s.parent != "" {
+			if err = s.prior(work, &engine, saved.Binding.SettingsHash); err != nil {
+				return failure(err)
+			}
+		}
 		if err = s.db.SetState(dbctx, id, "planning", nil); err != nil {
 			return 4, err
 		}
@@ -136,6 +142,20 @@ func (s *session) perform(ctx context.Context, a store.Action, saved app.Saved, 
 			if err != nil {
 				return 2, err
 			}
+			for _, edit := range patch.Changes {
+				if len(edit.Script) == 0 {
+					continue
+				}
+				for _, item := range saved.Plan.Scenarios {
+					if item.ID == edit.Scenario {
+						if _, err = engine.Catalogs.Compile(saved.Plan, item, saved.Rules, saved.Config.Checks.Allowed); err != nil {
+							return 2, err
+						}
+					}
+				}
+			}
+			saved.Edits = append(saved.Edits, *patch)
+			engine.Catalogs.Bind(&saved.Plan, saved.Rules, saved.Config.Checks.Allowed)
 		}
 		if errors.Is(work.Err(), context.Canceled) {
 			return 130, work.Err()
@@ -168,6 +188,15 @@ func (s *session) perform(ctx context.Context, a store.Action, saved app.Saved, 
 	if err = s.db.SetState(dbctx, id, "reviewing", nil); err != nil {
 		return 4, err
 	}
+	if len(saved.Plan.Registries) > 0 {
+		root, err := s.db.EvidenceDir(id)
+		if err != nil {
+			return 4, err
+		}
+		defer root.Close()
+		engine.Checks.Store = evidence.Files{Root: root, Prefix: "E-"}
+		engine.Catalogs = catalogs(work, saved.Binding, saved.Config)
+	}
 	result, err := engine.Review(work, saved, *req.Snapshot)
 	if err != nil {
 		return failure(err)
@@ -175,14 +204,12 @@ func (s *session) perform(ctx context.Context, a store.Action, saved app.Saved, 
 	if err = s.db.SetState(dbctx, id, "reporting", nil); err != nil {
 		return 4, err
 	}
-	result.Run = domain.Run{RunID: id, Request: a.Request, Started: state.Started, Finished: s.now().UTC(), Execution: "none", State: "finished"}
+	result.Run = domain.Run{RunID: id, Request: a.Request, Started: state.Started, Finished: s.now().UTC(), Execution: result.Execution, State: "finished"}
 	if s.parent != "" {
 		result.ParentRun = &s.parent
 		result.Limitations = append(result.Limitations, "Полный повтор без переноса доказательств.")
 	}
-	if result.Simulation {
-		result.Execution = "replay"
-	}
+
 	result = report.Normalize(result)
 	raw, err := report.JSON(result)
 	if err != nil {

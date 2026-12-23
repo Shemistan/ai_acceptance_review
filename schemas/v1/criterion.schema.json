@@ -3,6 +3,7 @@
   "$id": "urn:taskcheck:v1:criterion",
   "type": "object",
   "properties": {
+    "effect_type": {"type":"string","enum":["absence","membership","collection","value","size","presence","state_change","preservation"]},
     "criterion_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
     "source": {"$ref": "urn:taskcheck:v1:quote"},
     "precondition_sources": {"type": "array", "items": {"$ref": "urn:taskcheck:v1:quote"}, "maxItems": 50000},

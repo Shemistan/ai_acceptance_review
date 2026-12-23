@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -111,7 +112,7 @@ func details(b *strings.Builder, p domain.Plan) {
 		fmt.Fprintf(b, "- %s · %s%s · %s · %s · %s\n", o.ID, o.Criterion, o.Policy, safe(o.Surface), safe(o.Effect), o.Status)
 	}
 	for _, s := range p.Scenarios {
-		fmt.Fprintf(b, "- %s · %s · %s · не исполнен\n", s.ID, s.Check, strings.Join(s.Criteria, ", "))
+		fmt.Fprintf(b, "- %s\n", strings.Join(append([]string{s.ID, s.Check}, s.Criteria...), " · "))
 	}
 	fmt.Fprintln(b, "\n## Назначения Auto")
 	for _, a := range p.Decisions {
@@ -156,6 +157,31 @@ func Markdown(raw domain.Report) string {
 		fmt.Fprintf(&b, "\nСледующий шаг — %s.\n", safe(r.Next[0]))
 	}
 	details(&b, r.Plan)
+	if len(r.Observations) > 0 {
+		fmt.Fprintln(&b, "\n## Наблюдения")
+		for _, v := range r.Observations {
+			isolation := "none"
+			if v.Environment != nil {
+				isolation = v.Environment.Isolation
+			}
+			fields := []string{safe(v.Scenario), safe(v.Assertion), v.Sample, isolation, v.Result}
+			if v.Actor != "" {
+				fields = append(fields, safe(v.Actor), safe(v.Session))
+			}
+			if v.Reason != "" {
+				fields = append(fields, safe(v.Reason))
+			}
+			fields = append(fields, v.Evidence...)
+			fmt.Fprintf(&b, "- %s\n", strings.Join(fields, " · "))
+			fmt.Fprintf(&b, "  - %s · %s → %s\n", safe(v.Comparator), safe(v.Expected), safe(string(v.Actual)))
+		}
+	}
+	if len(r.Recheck) > 0 {
+		fmt.Fprintln(&b, "\n## Повторная проверка")
+		for _, id := range slices.Sorted(maps.Keys(r.Recheck)) {
+			fmt.Fprintf(&b, "- %s · %s\n", id, r.Recheck[id])
+		}
+	}
 	if len(r.Findings) > 0 {
 		fmt.Fprintln(&b, "\n## Замечания и спорные выводы")
 	}
