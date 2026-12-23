@@ -33,11 +33,11 @@ type Test struct {
 
 type Build struct {
 	Binding
-	Format string
-	Digest string
+	Format string `json:"format"`
+	Digest string `json:"digest"`
 	// Only approved comparisons with confirmed preconditions may be
 	// attested here. A test name in the artifact alone is insufficient.
-	Tests []Test
+	Tests []Test `json:"tests"`
 }
 
 // Registry supplies authenticated metadata independently of the file. A

@@ -16,8 +16,8 @@ M0 и M1 проверены офлайн. Для M2.1–M2.4 проверен п
 | M2.4 · Auto | verified_offline | Семь ролей, состав по фактам, обязательные вопросы, воспроизводимость и объяснение | `make test-routing` | T76, T77 и T84 прошли, включая CLI, исправление неполного плана и код 20 | Сопоставить решения с наблюдениями при сквозной проверке |
 | M2.5 | blocked | Второй CLI, обёртки, изоляция контекста, повтор доставки, один профиль и смена оркестратора | `make test-plugins test-host-contracts test-live` | Оба протокола проверены на записях. Хосты и подписки не запускались | Проверить обёртки, записать версии и матрицу совместимости |
 | M2.6 | blocked | 20 пар, 40 контрольных и 160 оценок A–D, разбор качества планов, ручных правок и цен | `make test-eval test-sandbox test-live` | Не запускался | Выпустить docs/evaluation.md и отдельный итог MVP |
-| M3 | blocked | 16 ролей, специализации, Matrix, Manual, Hybrid, Budget, квоты, resume и external-json-v1 | `make check race test-routing test-contracts` | Не запускался | Проверить расширения и конкурентные резервы |
-| M4 | blocked | Jira, PR, bundle, контракты, Figma, БД, события, нагрузка, CI, мутации, check-runner-v1 | `make check race test-contracts test-e2e test-sandbox` | Не запускался | Выполнить группы §17 и матрицу ниже |
+| M3 | verified_offline | 16 ролей, специализации, Matrix, Manual, Hybrid, Budget, квоты, resume и external-json-v1 | `go vet ./...`, `go test ./...`, `go test -race ./...` с оговорками ниже | T06, T16–T20 и T86 прошли. Подтверждённые вызовы при восстановлении не повторяются | Проверить с разрешённым живым адаптером и договорной ценой |
+| M4 | blocked | Jira, PR, bundle, OpenAPI, макет, БД, события, нагрузка, CI, мутации и внешний исполнитель | `go vet ./...`, `go test ./...`, `go test -race ./...` с оговорками ниже | CLI и библиотеки проверены офлайн. Нет подтверждения живых источников и OCI, экспорт Figma не подключён | Проверить подслучаи §17 на живых стендах, подключить разрешённый коннектор макетов |
 | M5 | blocked | Выборочный повтор против полного, память, статистика, HTML и отзывы по условиям | `make check race test-e2e` | Не запускался | Сверить инвалидацию и приватность |
 | M6 | blocked | Чистая установка, миграция, обновление и удаление на macOS arm64 и Linux amd64/arm64, CI, README, инструкции и суммы | Все команды §18.2 и `make test-live` | Не запускался | Повторить T01–T88 и сверить комплект §18.1 без публикации |
 
@@ -119,6 +119,23 @@ export GOFLAGS='-mod=readonly -skip=^(TestE2E_.*|TestT02_.*|TestLocalDiscovery|T
 
 В матрице `verified_offline` относится к указанным тестам. Для T73–T75 это независимые наблюдения API, для T78 — контроль каталога и изоляции, для T83 — компонентные проверки и запрет зачёта UI по API. Готовность живой интеграции не заявляется.
 
+## Интеграция M3 и M4 · 23 декабря 2026
+
+Использован локальный Go 1.27.5 для darwin/arm64, `GOPROXY=off`, `GOTOOLCHAIN=local` и `GOCACHE=$PWD/tmp/gocache`. Для тестов применён фильтр `GOFLAGS` из предыдущего раздела. Он исключает старые сценарии, создающие репозитории и коммиты. Новые тесты CLI подменяют Git и транспорт. Тест отмены запускает отдельную копию тестового процесса с потомком.
+
+| Команда | Фактический результат |
+|---|---|
+| `gofmt -l` по затронутым файлам Go, `git diff --check` | Нет замечаний |
+| `GOFLAGS=-mod=readonly go vet ./...` | Код 0 по всем пакетам |
+| `go test ./...` | Код 0 с фильтром Git |
+| `go test -race ./...` | Код 0 с тем же фильтром, гонок не обнаружено |
+
+В Matrix две роли на двух профилях дали четыре разных задания без оркестратора. Для трёх ролей Auto дал 3, Matrix 6, Hybrid и Manual по 4. Проверены дефицит семейств, отказ Manual до планирования, отложенные задания Budget, пределы провайдера и группы, отказ при неизвестной цене. При двух резервах по 0,60 из 1,00 прошёл один. Три вызова планирования оставили 21 из 24. Повтор старта вернул прежний запуск. После прерывания планирования и ревью подтверждённые ответы восстановлены, неопределённая попытка без явного разрешения не запущена.
+
+У Jira и PR проверены адреса запросов, отсутствие отправляемого тела, подмена источника, смена head, отсутствие поля и ноль удалённых вызовов в `offline`. В пакетах использованы утверждённые критерии и синтетические аттестации CI. Отдельный тест T87 ведёт утверждённую операцию через компиляцию реестра, исполнитель, сохранение и восстановление доказательств. Границы форматов и полномочий записаны в [D-015–D-018](decisions.md#d-015--назначения-и-общий-бюджет).
+
+Для полного повтора при разрешении Git-записи выполнить `GOFLAGS=-mod=readonly go test ./...` и `GOFLAGS=-mod=readonly go test -race ./...`. Для PostgreSQL, CLI и мутаций при доступном Docker и подготовленных образах выполнить `GOFLAGS=-mod=readonly go test -count=1 -v -tags sandbox ./internal/checks/m4 -run Live`. Живые модели, Jira, GitHub и поставщик CI не вызывались. Рабочий сценарий событий требует доверенного проектного `EventStand`. Без него проверка получает `unsupported`.
+
 ## Матрица §17
 
 | ID | Этап | Тест | Статус |
@@ -128,7 +145,7 @@ export GOFLAGS='-mod=readonly -skip=^(TestE2E_.*|TestT02_.*|TestLocalDiscovery|T
 | T03 | M0 | `TestT03_GitScopes`, `TestT03_SourceChanged` | verified_offline |
 | T04 | M1 | `TestT04_BlindPacket` | verified_offline |
 | T05 | M1 | `TestE2E_T05_OutsideDiff` | verified_offline |
-| T06 | M3 | `TestT06_MatrixIsolation` | blocked |
+| T06 | M3 | `TestT06_MatrixIsolation` | verified_offline |
 | T07 | M1 | `TestT07_AutoProfile` | verified_offline |
 | T08 | M1 | `TestE2E_T08_MissingRequirements`, `TestT08_AmbiguousRequirement` | verified_offline |
 | T09 | M1 | `TestT09_FindingIdentity` | verified_offline |
@@ -138,16 +155,16 @@ export GOFLAGS='-mod=readonly -skip=^(TestE2E_.*|TestT02_.*|TestLocalDiscovery|T
 | T13 | M2 | `TestT13_BillingIsolation`, `TestT13_ProfileAdmission` | verified_offline |
 | T14 | M2 | `TestT14_Adjudication` | verified_offline |
 | T15 | M2 Live | `TestT15_RecursiveLaunch` (verified_offline), запуск из двух хостов (Live) | blocked |
-| T16 | M3 | `TestT16_ProfileModes` | blocked |
-| T17 | M3 | `TestT17_CostReservation` | blocked |
-| T18 | M3 | `TestT18_ResumeBudget` | blocked |
-| T19 | M3 | `TestT19_RoleInheritance` | blocked |
-| T20 | M3 | `TestT20_ExternalModel` | blocked |
+| T16 | M3 | `TestT16_ProfileModes`, `TestT16_ManualBeforePlanning` | verified_offline |
+| T17 | M3 | `TestT17_CostReservation`, `TestT17_UnknownBeforeProbe` | verified_offline |
+| T18 | M3 | `TestT18_SharedBudget`, `TestT18_ProcessGroup`, `TestT18_ResumePlanning`, `TestT18_ResumeUnknown` | verified_offline |
+| T19 | M3 | `TestT19_KafkaRouting`, `TestT19_RoleCatalog`, `TestT19_Kafka`, `TestT19_StrictRole`, `TestT19_ProjectApproval`, `TestT19_GraphAndFiles` | verified_offline |
+| T20 | M3 | `TestT20_ExternalProfile`, `TestT20_NoEndpointFallback`, `TestT20_Protocol`, `TestT20_Admission`, `TestT20_Loopback`, `TestT20_Nonlocal`, `TestT20_Process` | verified_offline |
 | T21 | M2 | `TestT21_T34_T35_T37_T50_T67_T78_ReplayContacts`, `TestT21_ReplayExamples`, `TestT21_T51_FreshTestProcess` | verified_offline |
-| T22 | M4 | `TestT22_EventDuplicate` | blocked |
-| T23 | M2 | `TestT23_VisualGap` | blocked |
+| T22 | M4 | `TestT22_Reconcile`, `TestT22_LostTrace`, `TestT22_EventRecovery`, `TestT22_PostgreSQL`, `TestT22_Performance`, `TestT22_T87_PinnedImage` | verified_offline |
+| T23 | M2 | `TestT23_DesignManifest`, `TestT23_MissingReference`, `TestT23_NoBrowser`, `TestT23_HostBrowserOptIn`, `TestT23_AmbiguousLocators` | verified_offline |
 | T24 | M2 | `TestT24_Sandbox` | blocked |
-| T25 | M4 | `TestT25_RemoteRevision` | blocked |
+| T25 | M4 | `TestT25_SourceFailure`, `TestT25_SourceConflicts`, `TestT25_JiraBinding`, `TestT25_PinPR`, `TestT25_BundlePRChanged` | verified_offline |
 | T26 | M5 | `TestT26_ReuseIntegrity` | blocked |
 | T27 | M5 | `TestT27_FindingLifecycle` | blocked |
 | T28 | M5 | `TestT28_Contribution` | blocked |
@@ -160,7 +177,7 @@ export GOFLAGS='-mod=readonly -skip=^(TestE2E_.*|TestT02_.*|TestLocalDiscovery|T
 | T35 | M1 | `TestT35_WeakEvidence`, `TestT21_T34_T35_T37_T50_T67_T78_ReplayContacts` | verified_offline |
 | T36 | M2 | `TestT36_T41_KnownDefect`, `TestT49_ReplayFullRecheck` | verified_offline |
 | T37 | M2 | `TestT37_ReplayBlockerOrder`, `TestT21_T34_T35_T37_T50_T67_T78_ReplayContacts` | verified_offline |
-| T38 | M4 | `TestT38_MissingSubject` | blocked |
+| T38 | M4 | `TestT38_MissingExport`, `TestT38_MissingPR` | verified_offline |
 | T39 | M1 | `TestT39_ExistingDefect` | verified_offline |
 | T40 | M5 | `TestT40_NewRoute` | blocked |
 | T41 | M2 | `TestT41_StubCannotInheritControl`, `TestT36_T41_KnownDefect` | verified_offline |
@@ -168,7 +185,7 @@ export GOFLAGS='-mod=readonly -skip=^(TestE2E_.*|TestT02_.*|TestLocalDiscovery|T
 | T43 | M2 Live | `TestT43_CodexContext` (verified_offline), штатный Codex (Live) | blocked |
 | T44 | M2 | `TestT44_HostPrivacy` | verified_offline |
 | T45 | M2 | `TestT45_ReplayMembers`, `TestT45_AlternateDirectory` | verified_offline |
-| T46 | M4 | `TestT46_CIBuild` | blocked |
+| T46 | M4 | `TestT46_TrialRevision`, `TestT46_TrialMerge`, `TestT46_Provenance`, `TestT46_Formats` | verified_offline |
 | T47 | M1 | `TestE2E_T47_PlanRevision`, `TestContractPlanEdits` | verified_offline |
 | T48 | M1 | `TestT48_TargetContext` | verified_offline |
 | T49 | M2 | `TestT49_ReplayFullRecheck` | verified_offline |
@@ -176,9 +193,9 @@ export GOFLAGS='-mod=readonly -skip=^(TestE2E_.*|TestT02_.*|TestLocalDiscovery|T
 | T51 | M2 | `TestT51_GoCache` | blocked |
 | T52 | M2 | `TestT52_FixPrompt` | blocked |
 | T53 | M2 | `TestT53_EvalMetrics` | blocked |
-| T54 | M4 | `TestT54_BundleRevision` | blocked |
+| T54 | M4 | `TestT54_ComponentEvidence`, `TestT54_CrossServiceSHA`, `TestT54_Bundle`, `TestT54_BundlePreflight`, `TestT54_CrossService`, `TestT54_APIContract` | verified_offline |
 | T55 | M2 | `TestT55_FlagProof` | verified_offline |
-| T56 | M4 | `TestT56_Mutations` | blocked |
+| T56 | M4 | `TestT56_Mutations` | verified_offline |
 | T57 | M2 | `TestT57_T69_T78_ReplayOrders`, `TestT57_T69_SetNotCount` | verified_offline |
 | T58 | M1 | `TestE2E_T58_RequirementsAuthority`, `TestT58_UntrustedCannotPass` | verified_offline |
 | T59 | M2 | `TestT59_CrossRowLeak` | blocked |
@@ -188,7 +205,7 @@ export GOFLAGS='-mod=readonly -skip=^(TestE2E_.*|TestT02_.*|TestLocalDiscovery|T
 | T63 | M2 | `TestT63_RequestReplay`, `TestT63_Cancel`, `TestT63_StdinAndPlan`, `TestT63_RecheckKey` | verified_offline |
 | T64 | M2 | `TestT64_HostLabels` | verified_offline |
 | T65 | M2 | `TestT65_ContextProbe`, `TestT43_CodexContext` | verified_offline |
-| T66 | M4 | `TestT66_OfflineSources` | blocked |
+| T66 | M4 | `TestT66_PrivacyDispatcher`, `TestT66_JiraSelectedReads`, `TestT66_JiraNoRedirect`, `TestT66_PRNoNetwork`, `TestT66_BundleOffline` | verified_offline |
 | T67 | M2 | `TestT21_T34_T35_T37_T50_T67_T78_ReplayContacts`, `TestT67_StatusAndNull` | verified_offline |
 | T68 | M1 | `TestT68_PolicyObligations` | verified_offline |
 | T69 | M2 | `TestT57_T69_T78_ReplayOrders`, `TestT57_T69_SetNotCount` | verified_offline |
@@ -208,21 +225,26 @@ export GOFLAGS='-mod=readonly -skip=^(TestE2E_.*|TestT02_.*|TestLocalDiscovery|T
 | T83 | M2 | `TestT83_UnknownRoot`, `TestT83_UnknownHTTP`, `TestT83_PublicInterfaceAndMockUI`, `TestT73_T74_T75_ReplayLearning` | verified_offline |
 | T84 | M2 | `TestT84_StableRouting`, `TestT84_CoverageAndLimits`, `TestT84_LocalPriority`, `TestT84_Rejections` | verified_offline |
 | T85 | M2 | `TestT85_TestRegression` | blocked |
-| T86 | M3 | `TestT86_FullCatalog` | blocked |
-| T87 | M4 | `TestT87_ExternalCheck` | blocked |
+| T86 | M3 | `TestT86_FullCatalog`, `TestT86_Catalog`, `TestT86_NativeAndRestrictions` | verified_offline |
+| T87 | M4 | `TestT87_RegistryOperation`, `TestT87_ExternalCLI`, `TestT87_SyntheticCLI` | verified_offline |
 | T88 | M5 | `TestT88_HTMLFeedback` | blocked |
 
 ## Дополнительные подслучаи M4
 
-Для каждой строки проверить исправную и дефектную версии, недоступную среду и неверную привязку. Повтор через `make test-e2e test-sandbox`.
+Статусы матрицы относятся к основным условиям §17 в офлайн-среде. Для живых интеграций и дополнительных проверок границы указаны отдельно.
 
 | ID | Группа тестов | Дополнительный контроль | Фактический результат |
 |---|---|---|---|
-| T22 | TestT22_EventDuplicate | Доставка, повтор, корреляция и отказ | Не запускался |
-| T22 | TestT22_PostgreSQL | Применение и обратимость миграции, EXPLAIN | Не запускался |
-| T22 | TestT22_Performance | Превышение порога и отсутствие порога | Не запускался |
-| T23 | TestT23_DesignExport | Версия фрейма Figma, несовместимый PNG и среда браузера | Не запускался |
-| T46 | TestT46_CIBuild | Подмена сборки и источника Go JSON или JUnit | Не запускался |
-| T54 | TestT54_BundleRevision | Перекрёстные SHA и события двух сервисов | Не запускался |
-| T54 | TestT54_APIContract | Совместимость схем отдельно от поведения | Не запускался |
-| T87 | TestT87_ExternalCheck | Образ, версия, лишнее сообщение и ошибка адаптера | Не запускался |
+| T22 | `TestT22_Reconcile`, `TestT22_LostTrace` | Независимый журнал | verified_offline · вымышленный и чужой тесты отклонены, воспроизведённый дубль сохранён независимо от голосов, потеря измерений обнаружена |
+| T22 | `TestT22_EventRecovery` | Повторная доставка и отказ зависимости | verified_offline · проверены единичный эффект, дубль, перезапуск и подмена корреляции на двойнике |
+| T22 | `TestT22_PostgreSQL`, `TestT22_T87_PinnedImage` | Миграция, EXPLAIN и откат | verified_offline · обработаны ограничение, неверное восстановление, отсутствие образа, чужие сборка и данные. Живая БД не запускалась |
+| T22 | `TestT22_Performance` | Серии измерений и порог | verified_offline · проверены граница, превышение и отсутствие согласованного порога, сбой и подмена сборки |
+| T23 | `TestT23_DesignManifest`, `TestT71_IncompatibleReference`, `TestT70_T71_T72_ReplayWeb` | Привязка локального PNG, версия требования, среда и DOM | verified_offline · неверный хеш, выход за корень пакета, несовместимая среда и отсутствие эталона не дают визуального подтверждения. DOM оценён отдельно |
+| T23 | Экспорт фрейма Figma | Версия удалённого фрейма и дополнительный браузер | blocked · коннектор Figma не реализован, живой браузер не запускался. Проверен локальный манифест |
+| T46 | `TestT46_TrialRevision`, `TestT46_TrialMerge` | Пробное слияние | verified_offline · CLI сохранил head и фактический SHA, чужая ревизия получила `invalid` |
+| T46 | `TestT46_Formats`, `TestT46_Provenance` | Go test JSON, JUnit, доверие к файлу и сборке | verified_offline · проверены успех, провал, пропуск, повреждение, недоступность реестра, чужие источник и сборка |
+| T54 | `TestT54_ComponentEvidence`, `TestT38_MissingExport` | Два компонента с одинаковым путём | verified_offline · при успешной карточке подтверждённая утечка CSV дала 10. При отсутствии второго PR экспорт получил `not_verified` и запуск дал 20 |
+| T54 | `TestT54_CrossServiceSHA`, `TestT54_CrossService`, `TestT22_EventRecovery` | Состав участников, SHA и корреляция | verified_offline · подменённый SHA дал `invalid`, недостающий или лишний участник исключает зачёт. Живой межсервисный стенд не запускался |
+| T54 | `TestT54_APIContract`, `TestT81_SnapshotRefs`, `TestT81_InvalidContracts` | Источник OpenAPI | verified_offline · версия и происхождение зафиксированы, ошибки формата и ссылок обнаружены. Сопоставление схем с ответами живого API не проверено |
+| T87 | `TestT87_RegistryOperation`, `TestT87_SyntheticCLI`, `TestT87_ExternalCLI` | Контракт CLI и повторное чтение доказательства | verified_offline · проверены успешная запись, дубль и неверный exit, различия потоков, подмены компонента и сборки, неизвестная версия и лишнее сообщение. Сбой адаптера не приписан продукту |
+| T87 | `TestT22_T87_PinnedImage`, `TestT87_LiveCLI` | Изоляция и происхождение образа | blocked · привязка образа и отказ при его отсутствии проверены офлайн, живая OCI-проверка не запускалась |

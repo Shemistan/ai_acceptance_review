@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"regexp"
 	"slices"
 	"strconv"
@@ -12,12 +13,11 @@ import (
 
 	"github.com/Shemistan/taskcheck/internal/app"
 	"github.com/Shemistan/taskcheck/internal/providers"
-	"github.com/Shemistan/taskcheck/roles"
 )
 
 const (
 	selection = " repo base head scope pr include-untracked bundle"
-	sources   = " task jira spec contract design context criteria diff-only"
+	sources   = " task jira spec contract design context criteria ci diff-only"
 	settings  = " mode orchestrator reviewers roles only-roles max-parallel timeout max-calls checks"
 )
 
@@ -35,6 +35,7 @@ var commands = map[string]string{
 }
 
 type options struct {
+	transport    http.RoundTripper
 	now          func() time.Time
 	newID        func() string
 	execution    app.Execution
@@ -110,7 +111,7 @@ func parse(args []string) (options, error) {
 			}
 			val, args = args[0], args[1:]
 		}
-		if strings.TrimSpace(val) == "" || o.has(key) && key != "task" {
+		if strings.TrimSpace(val) == "" || o.has(key) && key != "task" && key != "ci" {
 			return o, fmt.Errorf("--%s: пустое или повторное значение", key)
 		}
 		o.flags[key] = append(o.flags[key], val)
@@ -157,9 +158,6 @@ func (o options) validate() error {
 				case "requirements-extractor", "requirements-auditor", "planner", "skeptic", "arbiter":
 					return fmt.Errorf("--%s: служебная функция", k)
 				}
-				if _, ok := roles.Builtin[v]; !ok {
-					return fmt.Errorf("unsupported: --%s %s", k, v)
-				}
 			}
 			seen[v] = true
 		}
@@ -179,7 +177,7 @@ func (o options) validate() error {
 	if has("demo") && o.command == "plan" && !has("explain") {
 		return errors.New("--demo требует plan --explain или review")
 	}
-	if has("diff-only") && has("task jira spec design contract criteria plan") || has("criteria") && !has("task jira") {
+	if has("diff-only") && has("task jira spec design contract criteria ci plan") || has("criteria") && !has("task jira") {
 		return errors.New("конфликт источников требований")
 	}
 	if has("dry-run") && has("explain revise") || has("explain") && has("revise") || has("patch") != has("revise") {
@@ -198,7 +196,7 @@ func (o options) validate() error {
 			stdin++
 		}
 	}
-	if get("spec") == "-" || get("context") == "-" {
+	if get("spec") == "-" || get("context") == "-" || get("design") == "-" || get("contract") == "-" || get("criteria") == "-" || get("bundle") == "-" {
 		return errors.New("stdin доступен только с --task -")
 	}
 	if stdin > 1 {

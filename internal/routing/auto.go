@@ -19,10 +19,16 @@ type Proposal struct {
 	Fact     string `json:"fact"`
 	Reason   string `json:"reason"`
 }
+type Specialization struct {
+	Question string `json:"question_id"`
+	Markdown string `json:"markdown"`
+	Reason   string `json:"reason"`
+}
 type Response struct {
-	Version     int               `json:"schema_version"`
-	Assignments []Proposal        `json:"assignments"`
-	Scenarios   []domain.Scenario `json:"scenarios"`
+	Specializations []Specialization  `json:"specializations,omitempty"`
+	Version         int               `json:"schema_version"`
+	Assignments     []Proposal        `json:"assignments"`
+	Scenarios       []domain.Scenario `json:"scenarios"`
 }
 
 func Compatible(ctx context.Context, c config.Config, p providers.Provider, id string) bool {

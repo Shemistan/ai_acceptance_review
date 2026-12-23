@@ -50,7 +50,7 @@ func (e Engine) adjudicate(ctx context.Context, p domain.Plan, fs []domain.Findi
 		var origin string
 		var packet ReviewPacket
 		for _, job := range f.Reviewers {
-			if body, ok := packets[job].Files[f.Location.Path]; ok && body != "" {
+			if body, ok := packets[job].file(f.Location); ok && body != "" {
 				origin, packet = job, packets[job]
 				break
 			}
@@ -64,7 +64,8 @@ func (e Engine) adjudicate(ctx context.Context, p domain.Plan, fs []domain.Findi
 				d.Criteria = append(d.Criteria, criterion)
 			}
 		}
-		lines := strings.Split(packet.Files[f.Location.Path], "\n")
+		body, _ := packet.file(f.Location)
+		lines := strings.Split(body, "\n")
 		for n := max(1, f.Location.Line-12); n <= min(len(lines), f.Location.Line+12); n++ {
 			if strings.TrimSpace(lines[n-1]) != "" {
 				d.Lines[fmt.Sprintf("L%d", n)] = lines[n-1]

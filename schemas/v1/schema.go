@@ -103,7 +103,9 @@ func ModelResponse(name, job string) ([]byte, error) {
 			if properties, ok := obj["properties"].(map[string]any); ok {
 				required, _ := obj["required"].([]any)
 				for field := range properties {
-					if !slices.Contains(required, any(field)) {
+					if field == "specializations" || field == "subject_ids" && name == "criteria" {
+						obj["required"] = append(required, field)
+					} else if !slices.Contains(required, any(field)) {
 						delete(properties, field)
 					}
 				}

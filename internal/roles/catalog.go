@@ -51,6 +51,14 @@ type Catalog struct {
 	temporary    []string
 }
 
+// Clone isolates proposals from rejected planning attempts.
+func (c *Catalog) Clone() *Catalog {
+	next := *c
+	next.roles = maps.Clone(c.roles)
+	next.temporary = slices.Clone(c.temporary)
+	return &next
+}
+
 func (c *Catalog) IDs() []string { return slices.Sorted(maps.Keys(c.roles)) }
 
 func (c *Catalog) Lookup(id string) (Role, bool) {

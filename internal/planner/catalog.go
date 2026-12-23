@@ -99,6 +99,29 @@ func (c Catalogs) Compile(p domain.Plan, item domain.Scenario, rules []policy.Ru
 	if out.Check.ID == "" || svc.Subject != item.Subject || svc.Transport == nil {
 		return out, denied
 	}
+	if x := out.Check.Extension; x != nil {
+		if len(item.Script) != 0 || len(item.Criteria) != 1 || len(out.Check.Operations) != 1 || svc.Validate() != nil {
+			return out, denied
+		}
+		op := out.Check.Operations[0]
+		if op.Effect != "read" && !svc.Transport.Writes || (out.Check.Executor == "events" || out.Check.Executor == "postgres" || out.Check.Executor == "mutation" || out.Check.Executor == "external-runner-v1") && !svc.Transport.Writes {
+			return out, denied
+		}
+		for _, o := range p.Obligations {
+			if o.ID != x.Obligation || o.Criterion != item.Criteria[0] || o.Subject != item.Subject || o.Service != "" && o.Service != svc.ID || o.Entry != "" && o.Entry != item.Check || o.Surface != "check" && o.Surface != op.Surface {
+				continue
+			}
+			if _, named := svc.Roles[o.Principal]; named && o.Principal != op.Roles[0] {
+				return out, denied
+			}
+			for _, ac := range p.Criteria {
+				if ac.ID == o.Criterion && ac.ExcludedUntil == nil && ac.Question == "" && (len(ac.Subjects) <= 1 || out.Check.Executor == "events") {
+					return out, nil
+				}
+			}
+		}
+		return out, denied
+	}
 	if out.Check.Executor == "go" {
 		if len(item.Script) != 0 || len(item.Criteria) != 1 || out.Check.TestName == "" {
 			return out, denied
@@ -198,6 +221,15 @@ func (c Catalogs) Bind(p *domain.Plan, rules []policy.Rule, allowed []string) {
 		if err != nil {
 			p.Gaps = append(p.Gaps, domain.Missing("scenario", s.ID, "unsupported", s.Check+" · "+err.Error(), "Сверить сценарий с утверждёнными операциями"))
 			continue
+		}
+		if ext := result.Check.Extension; ext != nil && result.Check.Executor != "mutation" {
+			id := result.Check.Operations[0].ID
+			if used[id] {
+				p.Gaps = append(p.Gaps, domain.Missing("scenario", s.ID, "duplicate_assertion", id, "Указать уникальные ID утверждений"))
+				continue
+			}
+			used[id] = true
+			linked[ext.Obligation] = append(linked[ext.Obligation], id)
 		}
 		for _, v := range result.Plan.Assertions {
 			if used[v.ID] {

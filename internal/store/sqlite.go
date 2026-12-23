@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Shemistan/taskcheck/internal/config"
 	"github.com/Shemistan/taskcheck/internal/domain"
 	_ "modernc.org/sqlite"
 )
@@ -34,6 +35,7 @@ type Metadata struct {
 	Simulation, HostSummary         bool
 }
 type Action struct {
+	Config                                                        config.Config
 	Meta                                                          Metadata
 	Timeout                                                       time.Duration
 	ID, Request, Command, Project, Digest, Plan, Checksum, Budget string
@@ -117,10 +119,12 @@ func Open(root string, now func() time.Time) (*DB, error) {
 	if err == nil {
 		switch version {
 		case 0:
-			_, err = db.Exec(migration + migration2)
+			_, err = db.Exec(migration + migration2 + migration3)
 		case 1:
-			_, err = db.Exec(migration2)
+			_, err = db.Exec(migration2 + migration3)
 		case 2:
+			_, err = db.Exec(migration3)
+		case 3:
 		default:
 			err = errors.New("unsupported: state schema")
 		}
@@ -248,10 +252,13 @@ func (s *DB) Reserve(ctx context.Context, a Action) (string, bool, error) {
 			if err != nil {
 				return err
 			}
-			if _, err = tx.Exec("INSERT INTO run_meta(run,owner,pid,expires,data) VALUES(?,?,?,?,?)", id, os.Getuid(), os.Getpid(), s.now().Add(a.Timeout+time.Minute).Unix(), meta); err != nil {
+			if _, err = tx.Exec("INSERT INTO run_meta(run,owner,pid,expires,data) VALUES(?,?,?,?,?)", id, os.Getuid(), os.Getpid(), s.now().Add(time.Minute).Unix(), meta); err != nil {
 				return err
 			}
 			if a.Checksum == "" {
+				if err = s.startBudget(tx, a); err != nil {
+					return err
+				}
 				if _, err = tx.Exec("INSERT INTO budgets(id,max_calls) VALUES(?,?)", a.Budget, a.Limit); err != nil {
 					return err
 				}
@@ -339,6 +346,12 @@ func (s *DB) Cancel(ctx context.Context, id string) error {
 func (s *DB) Usage(ctx context.Context, budget string) (domain.Usage, error) {
 	var u domain.Usage
 	err := s.db.QueryRowContext(ctx, "SELECT max_calls,spent,max_calls-spent FROM budgets WHERE id=?", budget).Scan(&u.Max, &u.Calls, &u.Remaining)
+	if err != nil {
+		return u, err
+	}
+	if u.Calls > 0 {
+		err = s.db.QueryRowContext(ctx, `SELECT CASE WHEN count(tokens)=? THEN sum(tokens) END, CASE WHEN count(estimate)=? THEN sum(estimate) END FROM debits WHERE budget=?`, u.Calls, u.Calls, budget).Scan(&u.Tokens, &u.EstimatedCost)
+	}
 	return u, err
 }
 
@@ -360,12 +373,20 @@ func (s *DB) Job(ctx context.Context, id, budget string, j domain.Job) error {
 			if status != "queued" {
 				return ErrConflict
 			}
+			if err := s.debit(tx, budget, id, j); err != nil {
+				return err
+			}
 			res, err := tx.Exec("UPDATE budgets SET spent=spent+1 WHERE id=? AND spent<max_calls", budget)
 			if err != nil {
 				return err
 			}
 			if n, _ := res.RowsAffected(); n != 1 {
 				return ErrBudget
+			}
+		}
+		if j.Usage > 0 && j.Status != "running" {
+			if _, err := tx.Exec("UPDATE debits SET estimate=?,tokens=? WHERE run=? AND job=? AND attempt=?", j.EstimatedCost, j.Tokens, id, j.ID, j.Attempts); err != nil {
+				return err
 			}
 		}
 		raw, err := json.Marshal(j)

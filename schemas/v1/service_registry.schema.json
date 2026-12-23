@@ -61,7 +61,20 @@
         "properties": {
           "check_id": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
           "test_name": {"type":"string","pattern":"^Test[A-Za-z0-9_]+$"},
-          "executor": {"type":"string","enum":["http","browser","go"]},
+          "executor": {"type":"string","enum":["http","browser","go","postgres","events","performance","mutation","external-runner-v1"]},
+          "extension": {
+            "type":"object",
+            "properties":{
+              "obligation_id":{"type":"string","minLength":1,"maxLength":128},
+              "unit_id":{"type":"string","minLength":1,"maxLength":128},
+              "fixture":{"type":"string","minLength":1,"maxLength":128},
+              "revision":{"type":"string","minLength":1,"maxLength":128},
+              "build_digest":{"type":"string","pattern":"^sha256:[0-9a-f]{64}$"},
+              "parameters":{"type":"object"}
+            },
+            "required":["obligation_id","unit_id","fixture","parameters"],
+            "additionalProperties":false
+          },
           "image": {"type":"string","pattern":"^[a-zA-Z0-9./:_-]+@sha256:[0-9a-f]{64}$","maxLength":512},
           "env": {
             "type": "array",

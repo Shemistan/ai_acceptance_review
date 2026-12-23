@@ -22,12 +22,13 @@ import (
 // Binary or Endpoint must come from the owner's trusted settings. Use one
 // adapter per destination. Invocation data never participates in routing.
 type Adapter struct {
-	Config   config.Config
-	Project  string
-	Binary   string
-	Endpoint string
-	Executor runner.Executor
-	dial     func(context.Context, string, string) (net.Conn, error)
+	Config    config.Config
+	Project   string
+	Binary    string
+	Endpoint  string
+	Executor  runner.Executor
+	Transport http.RoundTripper
+	dial      func(context.Context, string, string) (net.Conn, error)
 }
 
 type exchange func(context.Context, string, []byte, int) ([]byte, error)
@@ -120,7 +121,10 @@ func (a *Adapter) loopback() (exchange, error) {
 		return nil, providers.ErrIncompatible
 	}
 	// No DNS, environment proxy, redirects, connection reuse or retries.
-	tr := &http.Transport{DialContext: a.dial, DisableKeepAlives: true, DisableCompression: true, MaxResponseHeaderBytes: 64 << 10}
+	tr := a.Transport
+	if tr == nil {
+		tr = &http.Transport{DialContext: a.dial, DisableKeepAlives: true, DisableCompression: true, MaxResponseHeaderBytes: 64 << 10}
+	}
 	return func(ctx context.Context, method string, data []byte, limit int) ([]byte, error) {
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.JoinPath(method).String(), bytes.NewReader(data))
 		if err != nil {
@@ -128,7 +132,7 @@ func (a *Adapter) loopback() (exchange, error) {
 		}
 		req.Header.Set("Content-Type", "application/json")
 		resp, err := tr.RoundTrip(req)
-		if err != nil {
+		if err != nil || resp == nil || resp.Body == nil {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}

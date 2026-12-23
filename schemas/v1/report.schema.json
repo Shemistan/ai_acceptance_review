@@ -20,6 +20,7 @@
     },
     "budget_id": {"type": "string", "maxLength": 1048576},
     "input_digest": {"type": "string", "maxLength": 1048576},
+    "role_templates":{"type":"object","additionalProperties":{"type":"object","required":["id","version","instructions","competencies","max_context_bytes"]}},
     "mode": {"type": "string", "maxLength": 1048576},
     "review_type": {"type": "string", "maxLength": 1048576},
     "simulation": {"type": "boolean"},
@@ -97,6 +98,7 @@
         "remaining_calls": {"type": "integer"},
         "planned_calls": {"type": "integer"},
         "checks_run": {"type": "integer"},
+        "estimated_cost_usd":{"type":"number","minimum":0},
         "cost_usd": {"type": ["number", "null"]},
         "tokens": {"type": ["integer", "null"]}
       },
@@ -144,6 +146,7 @@
         "remaining_calls": {"type": "integer"},
         "planned_calls": {"type": "integer"},
         "checks_run": {"type": "integer"},
+        "estimated_cost_usd":{"type":"number","minimum":0},
         "cost_usd": {"type": ["number", "null"]},
         "tokens": {"type": ["integer", "null"]}
       },

@@ -52,14 +52,19 @@ type Change struct {
 }
 
 type Snapshot struct {
-	ID           string   `json:"snapshot_id"`
-	Scope        string   `json:"scope"`
-	BaseSHA      string   `json:"base_sha"`
-	MergeBaseSHA string   `json:"merge_base_sha"`
-	HeadSHA      string   `json:"head_sha"`
-	Files        []File   `json:"files"`
-	Changes      []Change `json:"changes"`
-	Outside      []string `json:"outside"`
+	Subject       string   `json:"subject_id,omitempty"`
+	SubjectDigest string   `json:"subject_digest,omitempty"`
+	Required      bool     `json:"required,omitempty"`
+	Reason        string   `json:"reason,omitempty"`
+	Status        string   `json:"scope_status,omitempty"`
+	ID            string   `json:"snapshot_id"`
+	Scope         string   `json:"scope"`
+	BaseSHA       string   `json:"base_sha"`
+	MergeBaseSHA  string   `json:"merge_base_sha"`
+	HeadSHA       string   `json:"head_sha"`
+	Files         []File   `json:"files"`
+	Changes       []Change `json:"changes"`
+	Outside       []string `json:"outside"`
 }
 
 type git struct {

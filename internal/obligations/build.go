@@ -11,14 +11,23 @@ import (
 func Build(cs []domain.Criterion, service string, rules []policy.Rule) []domain.Obligation {
 	var out []domain.Obligation
 	add := func(o domain.Obligation) {
-		o.Subject, o.Service, o.Required = "main", service, true
+		if o.Subject == "" {
+			o.Subject = "main"
+		}
+		o.Service, o.Required = service, true
 		o.Assertions, o.Gaps = []string{}, []string{}
 		o.ID = "O-" + domain.Digest(o)[:16]
 		out = append(out, o)
 	}
 	for _, c := range cs {
-		for _, surface := range domain.Sorted(c.Surfaces) {
-			add(domain.Obligation{Criterion: c.ID, Surface: surface, Principal: c.Given, Preconditions: c.Given, Action: c.When, Effect: c.Then, Evidence: domain.Sorted(c.Evidence)})
+		subjects := c.Subjects
+		if len(subjects) == 0 {
+			subjects = []string{"main"}
+		}
+		for _, subject := range domain.Sorted(subjects) {
+			for _, surface := range domain.Sorted(c.Surfaces) {
+				add(domain.Obligation{Subject: subject, Criterion: c.ID, Surface: surface, Principal: c.Given, Preconditions: c.Given, Action: c.When, Effect: c.Then, Evidence: domain.Sorted(c.Evidence)})
+			}
 		}
 	}
 	for _, r := range rules {

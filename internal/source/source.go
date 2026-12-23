@@ -16,6 +16,9 @@ import (
 )
 
 type Document struct {
+	Kind      string `json:"kind,omitempty"`
+	Origin    string `json:"origin,omitempty"`
+	Version   string `json:"version,omitempty"`
 	ID        string `json:"id"`
 	Digest    string `json:"digest"`
 	Purpose   string `json:"purpose"`

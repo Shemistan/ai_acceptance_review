@@ -30,7 +30,11 @@ func Questions(p *domain.Plan, required []string, rules ...policy.Rule) {
 		Profile(p)
 	}
 	primary := map[string]string{}
-	for id, r := range roles.Builtin {
+	for _, id := range RoleIDs(p) {
+		if roles.Catalog[id] == "" {
+			continue
+		}
+		r, _ := Role(p, id)
 		primary[r.Competencies[0]] = id
 	}
 	pins := map[string][]string{}
@@ -70,14 +74,14 @@ func Questions(p *domain.Plan, required []string, rules ...policy.Rule) {
 	issued := map[string]bool{}
 	risks := slices.Clone(p.Risks)
 	add := func(skill, role, label string, mandatory bool) {
-		r, ok := roles.Builtin[role]
+		r, ok := Role(p, role)
 		q := domain.Question{ID: "Q-" + role, Competency: skill, Subject: "main", Required: mandatory, Risk: "medium", Question: r.Question, Expected: r.Evidence}
 		if ok && skill != r.Competencies[0] {
 			q.ID = "Q-" + skill
 		}
 		if !ok {
 			q.ID = "Q-" + domain.Digest(role)[:16]
-			q.Question, q.Expected = "Обязательная роль "+role, "unsupported · роль недоступна в M2"
+			q.Question, q.Expected = "Обязательная роль "+role, "unsupported · роль недоступна"
 		}
 		if skill == "authz" || skill == "storage" {
 			q.Risk = "high"
@@ -90,7 +94,7 @@ func Questions(p *domain.Plan, required []string, rules ...policy.Rule) {
 		case "infra":
 			q.Question = "Какие изменения конфигурации влияют на запуск и восстановление?"
 		}
-		q.Implementation = slices.Contains([]string{"implementation", "api", "storage", "events", "client_logic", "infra"}, skill)
+		q.Implementation = slices.Contains([]string{"mobile", "migration", "ci", "implementation", "api", "storage", "events", "client_logic", "infra"}, skill)
 		var reasons []string
 		if refs := p.ProfileFacts[label]; len(refs) > 0 {
 			reasons = append(reasons, label+" · "+strings.Join(refs[:min(3, len(refs))], ", "))
@@ -114,7 +118,7 @@ func Questions(p *domain.Plan, required []string, rules ...policy.Rule) {
 				reasons = append(reasons, strings.Join(changes[:min(3, len(changes))], ", "))
 			}
 		}
-		var facts []string
+		var facts, subjects []string
 		for _, o := range active {
 			if !related(q, o, label, p.ProfileFacts, visualCriteria) {
 				continue
@@ -123,7 +127,11 @@ func Questions(p *domain.Plan, required []string, rules ...policy.Rule) {
 				q.Services = append(q.Services, o.Service)
 			}
 			q.Obligations = append(q.Obligations, o.ID)
+			subjects = append(subjects, o.Subject)
 			facts = append(facts, cmp.Or(o.Criterion, o.Policy)+"@"+o.Surface)
+		}
+		if ids := domain.Sorted(subjects); len(ids) == 1 && ids[0] != "" {
+			q.Subject = ids[0]
 		}
 		q.Services = domain.Sorted(q.Services)
 		q.Obligations = domain.Sorted(q.Obligations)
@@ -164,6 +172,9 @@ func Questions(p *domain.Plan, required []string, rules ...policy.Rule) {
 			role = "senior-developer"
 		}
 		if role != "" {
+			if skill == "mobile" {
+				p.Gaps = append(p.Gaps, domain.Missing("executor", "native", "unsupported", "Нет исполнителя нативного сценария", "Подключить нативный стенд"))
+			}
 			add(skill, role, label, true)
 		}
 	}
@@ -183,7 +194,7 @@ func Questions(p *domain.Plan, required []string, rules ...policy.Rule) {
 			continue
 		}
 		skill := id
-		if r, ok := roles.Builtin[id]; ok {
+		if r, ok := Role(p, id); ok {
 			skill = r.Competencies[0]
 		}
 		add(skill, id, skill, true)

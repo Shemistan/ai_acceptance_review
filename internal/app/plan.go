@@ -1,14 +1,18 @@
 package app
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
 
 	"github.com/Shemistan/taskcheck/internal/config"
+	"github.com/Shemistan/taskcheck/internal/criteria"
 	"github.com/Shemistan/taskcheck/internal/discovery"
 	"github.com/Shemistan/taskcheck/internal/domain"
+	"github.com/Shemistan/taskcheck/internal/obligations"
 	"github.com/Shemistan/taskcheck/internal/policy"
+	"github.com/Shemistan/taskcheck/internal/roles"
 	"github.com/Shemistan/taskcheck/internal/routing"
 	"github.com/Shemistan/taskcheck/internal/snapshot"
 	"github.com/Shemistan/taskcheck/internal/source"
@@ -49,6 +53,11 @@ type Preview struct {
 }
 
 type Request struct {
+	Bundle         *snapshot.Bundle
+	Approved       *criteria.Approved
+	Gaps           []domain.Gap
+	Catalog        *roles.Catalog
+	RoleDigest     string
 	Snapshot       *snapshot.Snapshot
 	Config         config.Config
 	Policy         policy.Project
@@ -68,7 +77,7 @@ func Plan(req Request) Preview {
 }
 
 func preview(req Request, index discovery.Result) Preview {
-	p := Preview{Version: 1, DryRun: true, Mode: "auto", ReviewType: "acceptance", Sources: req.Sources, Roles: []string{}, Gaps: []string{}}
+	p := Preview{Version: 1, DryRun: true, Mode: cmp.Or(req.Config.Orchestration.Mode, "auto"), ReviewType: "acceptance", Sources: req.Sources, Roles: []string{}, Gaps: []string{}}
 	if req.DiffOnly {
 		p.ReviewType = "code_review"
 	}
@@ -76,14 +85,23 @@ func preview(req Request, index discovery.Result) Preview {
 	p.Limits.Calls = limits.MaxCalls
 	p.Limits.Parallel = limits.Parallel
 	p.Limits.Timeout = limits.RunTimeout
+	for _, gap := range req.Gaps {
+		p.Gaps = append(p.Gaps, gap.Reason)
+	}
 	if req.Jira {
 		p.Gaps = append(p.Gaps, "jira: удалённая задача не загружена")
 	}
-	local := domain.Plan{ReviewType: p.ReviewType, Sources: req.Sources, Discovery: index}
+	local := domain.Plan{Templates: templates(req.Catalog), ReviewType: p.ReviewType, Sources: req.Sources, Discovery: index}
+	if req.Approved != nil {
+		local.Criteria = req.Approved.Criteria
+		local.Obligations = obligations.Build(local.Criteria, "", nil)
+	}
 	if s := req.Snapshot; s != nil {
 		local.Snapshot, local.Subjects = s.ID, []snapshot.Snapshot{*s}
 		p.SnapshotID = &s.ID
-		p.Git = &GitSummary{s.Scope, s.BaseSHA, s.MergeBaseSHA, s.HeadSHA, s.Changes, s.Outside}
+		if s.Scope != "bundle" {
+			p.Git = &GitSummary{s.Scope, s.BaseSHA, s.MergeBaseSHA, s.HeadSHA, s.Changes, s.Outside}
+		}
 		p.Gaps = append(p.Gaps, index.Gaps...)
 		for _, file := range s.Files {
 			if file.Path == ".taskcheck/config.yaml" {
@@ -120,8 +138,30 @@ func preview(req Request, index discovery.Result) Preview {
 			planned++
 		}
 	}
+	switch p.Mode {
+	case "matrix":
+		planned *= len(req.Config.Orchestration.Reviewers)
+	case "manual":
+		planned = 0
+		for _, role := range p.Roles {
+			ids := req.Config.Orchestration.Manual[role]
+			if len(ids) == 0 {
+				ids = req.Config.Orchestration.ManualDefault
+			}
+			if len(ids) == 0 {
+				p.Gaps = append(p.Gaps, "manual: "+role)
+			}
+			planned += len(ids)
+		}
+	case "hybrid":
+		for _, a := range local.Assignments {
+			if a.Risk == "high" || a.Risk == "critical" {
+				planned += max(2, req.Config.Orchestration.Hybrid.DistinctProfiles) - 1
+			}
+		}
+	}
 	minimum := 3 + planned
-	if req.DiffOnly {
+	if req.DiffOnly || req.Approved != nil {
 		minimum = 1 + planned
 	}
 	p.Usage = Usage{Min: minimum, Max: max(minimum, limits.MaxCalls), Deficit: max(0, minimum-limits.MaxCalls)}

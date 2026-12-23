@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -19,6 +20,7 @@ import (
 	"github.com/Shemistan/taskcheck/internal/providers"
 	"github.com/Shemistan/taskcheck/internal/report"
 	"github.com/Shemistan/taskcheck/internal/routing"
+	"github.com/Shemistan/taskcheck/internal/snapshot"
 	"github.com/Shemistan/taskcheck/internal/store"
 	"github.com/Shemistan/taskcheck/schemas/v1"
 )
@@ -29,7 +31,15 @@ func (s *session) perform(ctx context.Context, a store.Action, saved app.Saved, 
 	if req.DiffOnly {
 		a.Meta.ReviewType = "code_review"
 	}
-	id, replay, err := s.db.Reserve(ctx, a)
+	a.Config = saved.Config
+	id := a.ID
+	var previous map[string]domain.Job
+	replay := false
+	if s.command == "resume" {
+		previous, err = s.db.Resume(ctx, a.ID, s.has("retry-unknown"))
+	} else {
+		id, replay, err = s.db.Reserve(ctx, a)
+	}
 	if err != nil {
 		return failure(err)
 	}
@@ -41,7 +51,11 @@ func (s *session) perform(ctx context.Context, a store.Action, saved app.Saved, 
 	if err != nil {
 		return failure(err)
 	}
-	work, cancel := context.WithTimeout(ctx, a.Timeout)
+	remaining, err := s.db.RemainingTime(ctx, a.Budget, a.Timeout)
+	if err != nil {
+		return failure(err)
+	}
+	work, cancel := context.WithTimeout(ctx, remaining)
 	defer cancel()
 	finished := false
 	defer func() {
@@ -59,6 +73,7 @@ func (s *session) perform(ctx context.Context, a store.Action, saved app.Saved, 
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
+		last := s.now()
 		ticker := time.NewTicker(50 * time.Millisecond)
 		defer ticker.Stop()
 		for {
@@ -66,6 +81,13 @@ func (s *session) perform(ctx context.Context, a store.Action, saved app.Saved, 
 			case <-work.Done():
 				return
 			case <-ticker.C:
+				if s.now().Sub(last) >= 20*time.Second {
+					if err := s.db.Renew(work, id); err != nil {
+						cancel()
+						return
+					}
+					last = s.now()
+				}
 				status, err := s.db.Load(work, id, "")
 				if err == nil && status.Cancelled {
 					cancel()
@@ -75,14 +97,22 @@ func (s *session) perform(ctx context.Context, a store.Action, saved app.Saved, 
 		}
 	}()
 	defer func() { cancel(); <-done }()
-	if !a.Meta.Simulation && patch == nil {
+	if remaining <= 0 {
+		return 2, errors.New("budget: run deadline expired")
+	}
+	if s.command != "resume" && patch == nil && a.Checksum == "" {
+		if err := s.checkpoint(dbctx, a, saved, req); err != nil {
+			return failure(err)
+		}
+	}
+	if !a.Meta.Simulation && patch == nil && s.command != "resume" {
 		minimum, limit := len(saved.Plan.Assignments), saved.Config.Limits.MaxCalls
 		if a.Checksum == "" {
 			minimum = 3
-			if req.DiffOnly {
+			if req.DiffOnly || req.Approved != nil {
 				minimum = 1
 			}
-			if a.Command != "plan" {
+			if a.Command != "plan" && saved.Config.Orchestration.Mode != "budget" {
 				minimum = app.Plan(req).Usage.Min
 			}
 		} else {
@@ -105,12 +135,20 @@ func (s *session) perform(ctx context.Context, a store.Action, saved app.Saved, 
 			}
 		}
 	}
+	if saved.Config.Orchestration.Mode == "manual" {
+		if err := routing.CheckManual(saved.Config.Orchestration, append(slices.Clone(saved.Binding.Required), saved.Plan.Roles...), routing.Pool(work, saved.Config, provider)); err != nil {
+			return 2, err
+		}
+	}
 	if a.Checksum == "" || patch != nil {
-		if code, err = preflight(work, saved.Config, provider, req.DiffOnly); err != nil {
+		if code, err = preflight(work, saved.Config, provider, req.DiffOnly || req.Approved != nil); err != nil {
 			return code, err
 		}
 	}
-	engine := app.Engine{Catalogs: catalogs(work, saved.Binding, saved.Config), Checks: &s.execution, Ledger: s.db, Provider: provider, Config: saved.Config, Run: id, PlanID: a.Plan, Budget: a.Budget, Now: s.now, Freshness: func() string { _, fresh := s.fresh(dbctx, saved); return fresh }}
+	s.execution.Base = func(ctx context.Context, git snapshot.Options) (snapshot.Snapshot, error) {
+		return snapshot.Capture(ctx, s.proc, git)
+	}
+	engine := app.Engine{PreviousJobs: previous, Catalogs: catalogs(work, saved.Binding, saved.Config), Checks: &s.execution, Ledger: s.db, Provider: provider, Config: saved.Config, Run: id, PlanID: a.Plan, Budget: a.Budget, Now: s.now, Freshness: func() string { _, fresh := s.fresh(dbctx, saved); return fresh }}
 	if a.Checksum == "" || patch != nil {
 		if s.parent != "" {
 			if err = s.prior(work, &engine, saved.Binding.SettingsHash); err != nil {
@@ -137,7 +175,7 @@ func (s *session) perform(ctx context.Context, a store.Action, saved app.Saved, 
 					return 2, errors.New("approval denied")
 				}
 			}
-			access := planner.Access{Profiles: saved.Config.Profiles, Checks: saved.Config.Checks, Rules: saved.Rules, Pool: routing.Pool(work, saved.Config, provider), Only: saved.Binding.Only, Required: saved.Binding.Required, Author: "uid:" + strconv.Itoa(os.Getuid()), Now: s.now(), Owner: confirmed}
+			access := planner.Access{Orchestration: saved.Config.Orchestration, Profiles: saved.Config.Profiles, Checks: saved.Config.Checks, Rules: saved.Rules, Pool: routing.Pool(work, saved.Config, provider), Only: saved.Binding.Only, Required: saved.Binding.Required, Author: "uid:" + strconv.Itoa(os.Getuid()), Now: s.now(), Owner: confirmed}
 			saved.Plan, err = planner.Revise(saved.Plan, "P-"+s.id(), *patch, access)
 			if err != nil {
 				return 2, err
@@ -188,7 +226,7 @@ func (s *session) perform(ctx context.Context, a store.Action, saved app.Saved, 
 	if err = s.db.SetState(dbctx, id, "reviewing", nil); err != nil {
 		return 4, err
 	}
-	if len(saved.Plan.Registries) > 0 {
+	if len(saved.Plan.Registries) > 0 || len(saved.Binding.CI) > 0 {
 		root, err := s.db.EvidenceDir(id)
 		if err != nil {
 			return 4, err
@@ -273,7 +311,7 @@ func (s *session) show(ctx context.Context, id, key string, replay bool) (int, e
 	}
 	repo := saved.Binding.Git.Repo
 	if st.State == "finished" && r.RunID != "" {
-		_, fresh := s.fresh(ctx, saved)
+		_, fresh := s.verifyInputs(ctx, saved, false)
 		if fresh != "current" && !r.Stale {
 			r.Freshness, r.Stale = fresh, fresh == "changed"
 			if r.Exit == 0 || r.Exit == 21 {

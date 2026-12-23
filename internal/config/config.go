@@ -21,6 +21,10 @@ import (
 )
 
 type Profile struct {
+	Binary       string   `json:"binary,omitempty"`
+	Endpoint     string   `json:"endpoint,omitempty"`
+	MaxCalls     int      `json:"max_calls,omitempty"`
+	CostBound    *float64 `json:"max_cost_usd_per_call,omitempty"`
 	ContextBytes int      `json:"max_context_bytes,omitempty"`
 	DataClasses  []string `json:"data_classes,omitzero"`
 	Family       string   `json:"family,omitempty"`
@@ -103,11 +107,32 @@ type Privacy struct {
 	RemoteSources   []string `json:"remote_sources"`
 	RetentionDays   int      `json:"retention_days"`
 }
+type RoleSettings struct {
+	Approved     map[string]string   `json:"approved_project,omitempty"`
+	Replacements map[string]string   `json:"replacements,omitempty"`
+	Checks       map[string][]string `json:"checks,omitempty"`
+}
+type Sources struct {
+	Roots   []string          `json:"roots,omitempty"`
+	Remotes map[string]string `json:"remotes,omitempty"`
+	Jira    struct {
+		ID       string   `json:"id"`
+		Origin   string   `json:"origin"`
+		Fields   []string `json:"fields,omitempty"`
+		Comments []string `json:"comments,omitempty"`
+	} `json:"jira,omitzero"`
+	CriteriaDigest string `json:"criteria_sha256,omitempty"`
+	CIRegistry     string `json:"ci_registry,omitempty"`
+}
 type Config struct {
-	Version  int    `json:"version"`
-	Language string `json:"language"`
-	PolicyID string `json:"policy_id,omitempty"`
-	Git      struct {
+	Sources   Sources        `json:"sources,omitzero"`
+	Roles     RoleSettings   `json:"roles,omitzero"`
+	Quotas    map[string]int `json:"quota_groups,omitempty"`
+	Providers map[string]int `json:"provider_max_calls,omitempty"`
+	Version   int            `json:"version"`
+	Language  string         `json:"language"`
+	PolicyID  string         `json:"policy_id,omitempty"`
+	Git       struct {
 		Base string `json:"base,omitempty"`
 	} `json:"git,omitzero"`
 	Profiles      map[string]Profile `json:"profiles"`
@@ -129,7 +154,7 @@ type Config struct {
 }
 
 func Defaults() Config {
-	c := Config{Version: 1, Language: "ru", Orchestration: Orchestration{Mode: "auto"},
+	c := Config{Version: 1, Language: "ru", Orchestration: Orchestration{Mode: "auto", MaxDynamicRoles: 2},
 		Limits:  Limits{Parallel: 1, MaxCalls: 12, RunTimeout: "20m", JobTimeout: "4m", InputBytes: 96000, OutputBytes: 1048576, CostPolicy: "observe"},
 		Checks:  Checks{Mode: "off", Allowed: []string{}},
 		Privacy: Privacy{AllowedProfiles: []string{}, RemoteSources: []string{}, Exclude: []string{}, HostOutput: "deny", Models: "allowed_profiles", Network: "allowlist", RetentionDays: 14}}
@@ -225,6 +250,13 @@ func Parse(data []byte) (Config, error) {
 		return Config{}, errors.New("limits.max_cost_usd: required for cost policy")
 	}
 	for id, p := range c.Profiles {
+		if p.Adapter == "external-json-v1" {
+			if (p.Binary == "") == (p.Endpoint == "") || p.Binary != "" && !filepath.IsAbs(p.Binary) || p.Auth != "cli" || p.APIKeyEnv != "" {
+				return Config{}, fmt.Errorf("profiles.%s: external-json-v1 requires one trusted binary or endpoint and cli auth", id)
+			}
+		} else if p.Binary != "" || p.Endpoint != "" || p.CostBound != nil {
+			return Config{}, fmt.Errorf("profiles.%s: unsupported transport or price bound", id)
+		}
 		if p.Auth == "api" && p.APIKeyEnv == "" {
 			return Config{}, fmt.Errorf("profiles.%s.api_key_env: required for API authorization", id)
 		}

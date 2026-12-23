@@ -43,7 +43,7 @@ func SavedReview(ctx context.Context, root, run string) (domain.Report, store.Me
 	if err = db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 		return r, meta, err
 	}
-	if version != 2 {
+	if version != 2 && version != 3 {
 		return r, meta, errors.New("unsupported: state schema")
 	}
 	var raw, data []byte

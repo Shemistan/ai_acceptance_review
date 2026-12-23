@@ -3,6 +3,7 @@
   "$id": "urn:taskcheck:v1:criterion",
   "type": "object",
   "properties": {
+    "subject_ids":{"type":"array","items":{"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},"uniqueItems":true,"maxItems":128},
     "effect_type": {"type":"string","enum":["absence","membership","collection","value","size","presence","state_change","preservation"]},
     "criterion_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
     "source": {"$ref": "urn:taskcheck:v1:quote"},

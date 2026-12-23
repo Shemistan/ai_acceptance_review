@@ -25,7 +25,7 @@ type Role struct {
 	ContextBytes int      `json:"max_context_bytes"`
 	Question     string   `json:"question"`
 	Evidence     string   `json:"minimum_evidence"`
-	Instructions string
+	Instructions string   `json:"instructions"`
 }
 
 // Catalog includes the unavailable IDs. Only implemented roles enter Builtin.

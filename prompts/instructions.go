@@ -17,8 +17,10 @@ func read(name string) string {
 	return string(body)
 }
 
+var CommonReview = read("review")
+
 var Review = func() map[string]string {
-	common := read("review")
+	common := CommonReview
 	result := map[string]string{}
 	for id, r := range roles.Builtin {
 		result[id] = common + "\n" + r.Instructions + "\n" + read(id) + "\nМинимальное доказательство — " + r.Evidence

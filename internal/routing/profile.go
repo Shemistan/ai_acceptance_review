@@ -26,12 +26,18 @@ var workSignals = map[string][]string{
 }
 
 var areaSignals = map[string][]string{
-	"client_logic": {"интерфейс", "кнопк", "панел", "форму", "нажати", "перезагруз", "браузер", "экран", "frontend", "button", "reload", "browser"},
-	"api":          {"api", "json", "csv", "backend", "сервер", "экспорт", "выгрузк", "http"},
-	"storage":      {"хранилищ", "прогресс", "сохраня", "сохранён", "персист", "database", "storage", "persist"},
-	"events":       {"событи", "очеред", "event", "queue"},
-	"infra":        {"инфраструктур", "деплой", "deploy", "pipeline"},
-	"authz":        {"=права", "=право", "=прав", "=доступ", "=доступе", "=доступа", "разрешени", "парол", "авторизац", "аутентификац", "security", "permission", "auth", "access"},
+	"mobile":         {"android", "=ios", "native", "нативн"},
+	"ci":             {"=ci", "pipeline", "gitlab-ci", "пайплайн"},
+	"architecture":   {"архитектур", "architecture"},
+	"reliability":    {"надежност", "надёжност", "reliability", "kafka"},
+	"product":        {"конверс", "conversion"},
+	"counterexample": {"контрпример", "counterexample"},
+	"client_logic":   {"интерфейс", "кнопк", "панел", "форму", "нажати", "перезагруз", "браузер", "экран", "frontend", "button", "reload", "browser"},
+	"api":            {"api", "json", "csv", "backend", "сервер", "экспорт", "выгрузк", "http"},
+	"storage":        {"хранилищ", "прогресс", "сохраня", "сохранён", "персист", "database", "storage", "persist"},
+	"events":         {"событи", "очеред", "event", "queue"},
+	"infra":          {"инфраструктур", "деплой", "deploy", "pipeline"},
+	"authz":          {"=права", "=право", "=прав", "=доступ", "=доступе", "=доступа", "разрешени", "парол", "авторизац", "аутентификац", "security", "permission", "auth", "access"},
 }
 
 func classify(text, ref string, add func(string, string)) {
@@ -48,6 +54,12 @@ func classify(text, ref string, add func(string, string)) {
 		}
 	}
 	lower := strings.ToLower(text)
+	for _, term := range []string{"мобильный клиент", "мобильного клиента", "мобильном клиенте", "мобильное приложение", "мобильного приложения", "мобильном приложении", "mobile client", "mobile app"} {
+		if strings.Contains(lower, term) {
+			add("mobile", ref+" · "+term)
+			break
+		}
+	}
 	for _, term := range []string{"размер окна", "размерах окна", "размер экрана", "целиком вид", "ширин"} {
 		if strings.Contains(lower, term) {
 			add("design", ref+" · "+term)
@@ -70,7 +82,9 @@ func surfaceArea(surface string) string {
 		return "storage"
 	case "visual", "screenshot", "image", "geometry", "png":
 		return "design"
-	case "authz", "events", "infra":
+	case "native", "mobile":
+		return "mobile"
+	case "authz", "events", "infra", "ci", "migration", "documentation":
 		return surface
 	}
 	if strings.HasPrefix(surface, "http_") {
@@ -131,7 +145,15 @@ func Profile(p *domain.Plan) policy.Conditions {
 					continue
 				}
 				changed[name] = true
+				if strings.Contains(name, ".github/workflows/") || path.Base(name) == ".gitlab-ci.yml" {
+					add("ci", "diff · "+name)
+				}
+				if strings.Contains(name, "migration") && strings.HasSuffix(name, ".sql") {
+					add("migration", "diff · "+name)
+				}
 				switch path.Ext(name) {
+				case ".swift", ".kt":
+					add("mobile", "diff · "+name)
 				case ".css", ".scss":
 					add("design", "diff · "+name)
 				case ".tsx", ".jsx", ".vue", ".svelte", ".html":

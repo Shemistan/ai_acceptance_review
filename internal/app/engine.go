@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"github.com/Shemistan/taskcheck/internal/criteria"
 	"github.com/Shemistan/taskcheck/internal/discovery"
 	"github.com/Shemistan/taskcheck/internal/domain"
+	"github.com/Shemistan/taskcheck/internal/imgcmp"
 	"github.com/Shemistan/taskcheck/internal/planner"
 	"github.com/Shemistan/taskcheck/internal/policy"
 	"github.com/Shemistan/taskcheck/internal/providers"
@@ -28,16 +30,18 @@ import (
 
 type Ledger interface {
 	Job(context.Context, string, string, domain.Job) error
-	Stage(context.Context, string, string, any) error
+	SaveCheckpoint(context.Context, string, string, any) error
+	Checkpoint(context.Context, string, string) ([]byte, error)
 	Jobs(context.Context, string) ([]domain.Job, error)
 	Usage(context.Context, string) (domain.Usage, error)
 	SetState(context.Context, string, string, []byte) error
 }
 
 type Engine struct {
-	Catalogs planner.Catalogs
-	Checks   *Execution
-	Previous *Saved
+	PreviousJobs map[string]domain.Job
+	Catalogs     planner.Catalogs
+	Checks       *Execution
+	Previous     *Saved
 
 	Ledger              Ledger
 	Provider            providers.Provider
@@ -47,12 +51,20 @@ type Engine struct {
 	Freshness           func() string
 }
 type Binding struct {
-	Git                                          snapshot.Options
-	ConfigPath, SettingsHash, DemoPath, DemoHash string
-	Refs                                         []string
-	SourceHashes                                 []string
-	Approvals                                    []string
-	Required, Only                               []string
+	DesignRoot                                    string
+	References                                    map[string]imgcmp.Reference
+	JiraKey, JiraDigest, BundleFile, CriteriaFile string
+	PR                                            int
+	RemoteDigest                                  string
+	Extra                                         map[string]string
+	CI                                            []string
+	RoleDigest                                    string
+	Git                                           snapshot.Options
+	ConfigPath, SettingsHash, DemoPath, DemoHash  string
+	Refs                                          []string
+	SourceHashes                                  []string
+	Approvals                                     []string
+	Required, Only                                []string
 }
 type Saved struct {
 	Edits        []planner.Patch `json:",omitempty"`
@@ -96,6 +108,19 @@ func (e Engine) dispatch(ctx context.Context, c *call) (string, error) {
 	if len(packet) > e.Config.Limits.InputBytes {
 		return "input_limit", nil
 	}
+	if j.Status == "succeeded" {
+		data, err := e.Ledger.Checkpoint(ctx, e.Run, j.ID)
+		if err != nil {
+			return "", err
+		}
+		if schemas.Validate(c.schema, data) != nil || schemas.Decode(data, c.dst) != nil || c.validate != nil && c.validate() != nil {
+			return "", store.ErrConflict
+		}
+		return "", nil
+	}
+	if j.Status != "queued" {
+		return j.Error, nil
+	}
 	if !e.Config.Profiles[j.Profile].Allows(j.Purpose, len(packet)) || !routing.Compatible(ctx, e.Config, e.Provider, j.Profile) {
 		return "incompatible", nil
 	}
@@ -136,11 +161,26 @@ func (e Engine) dispatch(ctx context.Context, c *call) (string, error) {
 			return "invalid_output: " + err.Error(), nil
 		}
 	}
-	return "", nil
+	return "", e.Ledger.SaveCheckpoint(context.WithoutCancel(ctx), e.Run, j.ID, c.dst)
+}
+func (e Engine) queue(ctx context.Context, j *domain.Job) error {
+	if old, ok := e.PreviousJobs[j.ID]; ok {
+		if j.Profile != old.Profile || j.Role != old.Role || j.Purpose != old.Purpose {
+			return store.ErrConflict
+		}
+		switch old.Status {
+		case "succeeded", "failed", "timed_out", "skipped", "queued":
+			*j = old
+			return nil
+		default:
+			j.Attempts = old.Attempts + 1
+		}
+	}
+	return e.Ledger.Job(ctx, e.Run, e.Budget, *j)
 }
 func (e Engine) service(ctx context.Context, c *call) (string, error) {
 	dbctx := context.WithoutCancel(ctx)
-	if err := e.Ledger.Job(dbctx, e.Run, e.Budget, c.job); err != nil {
+	if err := e.queue(dbctx, &c.job); err != nil {
 		return "", err
 	}
 	timeout, _ := time.ParseDuration(e.Config.Limits.JobTimeout)
@@ -149,11 +189,6 @@ func (e Engine) service(ctx context.Context, c *call) (string, error) {
 	reason, err := e.dispatch(child, c)
 	if err != nil {
 		return "", err
-	}
-	if reason == "" {
-		if err = e.Ledger.Stage(dbctx, e.Run, c.job.ID, c.dst); err != nil {
-			return "", err
-		}
 	}
 	c.job.Status = "succeeded"
 	if reason != "" {
@@ -260,7 +295,23 @@ func (e Engine) Build(ctx context.Context, req Request, b Binding) (Saved, error
 	simulation = simulation || b.DemoPath != ""
 	clean := modelSnapshot(*req.Snapshot, e.Config.Privacy.Exclude)
 	req.Snapshot = &clean
-	p := domain.Plan{ID: e.PlanID, Version: 1, Revision: 1, Budget: e.Budget, Mode: "auto", Simulation: simulation, ReviewType: "acceptance", Snapshot: req.Snapshot.ID, Subjects: []snapshot.Snapshot{*req.Snapshot}, Sources: req.Sources, Limits: req.Config.Limits}
+	p := domain.Plan{ID: e.PlanID, Version: 1, Revision: 1, Budget: e.Budget, Mode: req.Config.Orchestration.Mode, Templates: templates(req.Catalog), Simulation: simulation, ReviewType: "acceptance", Snapshot: req.Snapshot.ID, Subjects: []snapshot.Snapshot{*req.Snapshot}, Sources: req.Sources, Limits: req.Config.Limits}
+	p.Gaps = append(p.Gaps, req.Gaps...)
+	if req.Bundle != nil {
+		p.Subjects = nil
+		for _, sub := range req.Bundle.Subjects {
+			var snap snapshot.Snapshot
+			if sub.Snapshot != nil {
+				snap = modelSnapshot(*sub.Snapshot, e.Config.Privacy.Exclude)
+			} else {
+				gap := domain.Missing("subject", sub.ID, "unavailable", sub.Reason, "Проверить доступность компонента")
+				gap.Required = sub.Required
+				p.Gaps = append(p.Gaps, gap)
+			}
+			snap.Subject, snap.SubjectDigest, snap.Reason, snap.Required = sub.ID, sub.Digest, sub.Reason, sub.Required
+			p.Subjects = append(p.Subjects, snap)
+		}
+	}
 	if req.DiffOnly {
 		p.ReviewType = "code_review"
 	}
@@ -284,10 +335,15 @@ func (e Engine) Build(ctx context.Context, req Request, b Binding) (Saved, error
 	}
 	index := make(chan discovery.Result, 1)
 	go func() { index <- discovery.Index(*req.Snapshot) }()
-	if !req.DiffOnly {
+	if req.Approved != nil {
+		p.Criteria, p.Audit = req.Approved.Criteria, req.Approved.Fragments
+	} else if !req.DiffOnly {
 		if err := e.extract(ctx, &p, req.Sources); err != nil {
 			return Saved{}, err
 		}
+	}
+	if err := bindSubjects(&p, req.Bundle); err != nil {
+		return Saved{}, err
 	}
 	p.Discovery = <-index
 	p.Registries = e.Catalogs.Digests()
@@ -336,12 +392,22 @@ func (e Engine) Build(ctx context.Context, req Request, b Binding) (Saved, error
 		}
 	}
 	var partial routing.Response
+	selected := p
+	originalGaps := len(p.Gaps)
 	for n := 1; n <= 2; n++ {
 		resp = routing.Response{}
 		c := call{job: e.newJob(fmt.Sprintf("plan-%d", n), "plan", "planner", req.Config.Orchestration.Orchestrator, deps, nil), payload: packet, instructions: prompts.Service["planner"], schema: "planner_response", dst: &resp, validate: func() error {
-			err := routing.Validate(p, resp, pool, packet.Checks)
+			trial := p
+			trial.Review = slices.Clone(p.Review)
+			trial.Gaps = slices.Clone(p.Gaps)
+			if err := specialize(&trial, req.Catalog, &resp); err != nil {
+				return err
+			}
+			routing.Offer(&trial, pool, req.Only, e.Config.Profiles)
+			err := routing.Validate(trial, resp, pool, packet.Checks)
 			if err == nil || errors.Is(err, routing.ErrIncomplete) {
 				partial = resp
+				selected = trial
 			}
 			if err == nil && len(packet.Catalog) > 0 {
 				for _, s := range resp.Scenarios {
@@ -374,6 +440,10 @@ func (e Engine) Build(ctx context.Context, req Request, b Binding) (Saved, error
 		p.Gaps = append(p.Gaps, domain.Missing("plan", "planner", "local_fallback", "Локальный план · "+reason, "Сверить назначения и охват"))
 		break
 	}
+	p.Templates, p.Review = selected.Templates, selected.Review
+	if len(resp.Specializations) > 0 {
+		p.Gaps = append(p.Gaps, selected.Gaps[originalGaps:]...)
+	}
 	p.Scenarios = resp.Scenarios
 	e.retain(&p, b, rules)
 	slices.SortFunc(p.Scenarios, func(a, b domain.Scenario) int { return cmp.Compare(a.ID, b.ID) })
@@ -382,18 +452,30 @@ func (e Engine) Build(ctx context.Context, req Request, b Binding) (Saved, error
 	}
 	p.Checks = domain.Sorted(p.Checks)
 	e.Catalogs.Bind(&p, rules, packet.Checks)
+	for _, id := range slices.Sorted(maps.Keys(b.References)) {
+		if !slices.ContainsFunc(p.Obligations, func(o domain.Obligation) bool { return slices.Contains(o.Assertions, id) }) {
+			p.Gaps = append(p.Gaps, domain.Missing("design", id, "missing_operation", "Нет утверждения для эталона "+id, "Связать эталон с визуальной проверкой"))
+		}
+	}
 	var err error
 	dbctx := context.WithoutCancel(ctx)
 	if p.Estimate, err = e.Ledger.Usage(dbctx, e.Budget); err != nil {
 		return Saved{}, err
 	}
 	routing.Offer(&p, pool, req.Only, e.Config.Profiles)
-	routing.Resources{Profiles: e.Config.Profiles}.Auto(&p, resp, pool, req.Only)
-	p.Digest = domain.Digest([]any{"inputs-v1", b, p.Registries, p.Snapshot, p.Sources, e.Config, req.Policy, p.Criteria, p.Audit, p.Obligations, p.Assignments, p.Scenarios, p.Review, p.ProfileFacts, roles.Builtin, prompts.Service, prompts.Review})
+	if err := (routing.Resources{Profiles: e.Config.Profiles}).Route(&p, resp, pool, req.Only, e.Config.Orchestration); err != nil {
+		return Saved{}, err
+	}
+	p.Digest = domain.Digest([]any{"inputs-v1", b, p.Registries, p.Snapshot, p.Sources, e.Config, req.Policy, p.Criteria, p.Audit, p.Obligations, p.Assignments, p.Scenarios, p.Review, p.ProfileFacts, p.Templates, roles.Builtin, prompts.Service, prompts.Review})
 	jobs, err := e.Ledger.Jobs(dbctx, e.Run)
 	// An invalid format consumes a call. A validated replacement satisfies
 	// the original purpose and leaves the failed attempt in the audit trail.
 	for i, j := range jobs {
+		if j.Status == "unknown" && slices.ContainsFunc(jobs, func(next domain.Job) bool {
+			return next.ID == j.ID && next.Attempts > j.Attempts && next.Status == "succeeded"
+		}) {
+			jobs[i].Required = false
+		}
 		if j.Status != "failed" || !strings.HasPrefix(j.Error, "invalid_output") {
 			continue
 		}

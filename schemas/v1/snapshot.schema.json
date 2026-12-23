@@ -3,6 +3,8 @@
   "$id": "urn:taskcheck:v1:snapshot",
   "type": "object",
   "properties": {
+    "subject_id":{"type":"string"},"subject_digest":{"type":"string"},"required":{"type":"boolean"},"reason":{"type":"string"},
+    "scope_status":{"enum":["passed","failed","incomplete","context_only"]},
     "snapshot_id": {"type": "string", "maxLength": 1048576},
     "scope": {"type": "string", "maxLength": 1048576},
     "base_sha": {"type": "string", "maxLength": 1048576},

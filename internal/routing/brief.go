@@ -46,6 +46,9 @@ func Project(p domain.Plan, a domain.Assignment) Brief {
 
 func InputSize(p domain.Plan, a domain.Assignment) int {
 	data, _ := json.Marshal(Project(p, a))
+	if r, ok := p.Templates[a.Role]; ok {
+		return len(data) + 1024 + len(prompts.CommonReview) + len(r.Instructions)
+	}
 	return len(data) + Overhead(a.Role)
 }
 
@@ -75,7 +78,7 @@ func assignment(p *domain.Plan, q domain.Question) domain.Assignment {
 	}
 	a.Criteria, a.Evidence = domain.Sorted(a.Criteria), domain.Sorted(a.Evidence)
 	for _, s := range p.Scenarios {
-		if s.Subject == q.Subject && (slices.Contains(checks, s.Check) || slices.ContainsFunc(s.Criteria, func(id string) bool { return slices.Contains(a.Criteria, id) })) {
+		if (s.Subject == q.Subject || slices.ContainsFunc(p.Obligations, func(o domain.Obligation) bool { return o.Subject == s.Subject && slices.Contains(a.Obligations, o.ID) })) && (slices.Contains(checks, s.Check) || slices.ContainsFunc(s.Criteria, func(id string) bool { return slices.Contains(a.Criteria, id) })) {
 			a.Scenarios = append(a.Scenarios, s.ID)
 		}
 	}

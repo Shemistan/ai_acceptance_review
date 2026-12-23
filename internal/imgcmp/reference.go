@@ -72,33 +72,59 @@ func CompareReference(ctx context.Context, root string, ref Reference, actual []
 		ref.Rendering != rendering {
 		return invalid("incompatible rendering or state"), nil
 	}
+	data, err := readReference(ctx, root, ref)
+	if errors.Is(err, ErrUnavailable) || ctx.Err() != nil {
+		return Result{}, err
+	}
+	if err != nil {
+		return invalid(err.Error()), nil
+	}
+	return ComparePNG(data, actual, ref.Options), nil
+}
+
+// readReference validates the pinned file inside the selected package,
+// both during admission and immediately before comparison.
+func readReference(ctx context.Context, root string, ref Reference) ([]byte, error) {
+	if !filepath.IsLocal(ref.Path) {
+		return nil, errors.New("invalid reference path")
+	}
 	dir, err := os.OpenRoot(root)
 	if err != nil {
-		return Result{}, fmt.Errorf("%w: %w", ErrUnavailable, err)
+		return nil, fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
 	defer dir.Close()
 	info, err := dir.Stat(ref.Path)
 	if err != nil {
-		return Result{}, fmt.Errorf("%w: %w", ErrUnavailable, err)
+		return nil, fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
 	if !info.Mode().IsRegular() || info.Size() > maxBytes {
-		return invalid("invalid reference file"), nil
+		return nil, errors.New("invalid reference file")
 	}
 	file, err := dir.Open(ref.Path)
 	if err != nil {
-		return Result{}, fmt.Errorf("%w: %w", ErrUnavailable, err)
+		return nil, fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
 	defer file.Close()
 	data, err := io.ReadAll(io.LimitReader(file, maxBytes+1))
 	if err != nil {
-		return Result{}, fmt.Errorf("%w: %w", ErrUnavailable, err)
+		return nil, fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
 	if err := ctx.Err(); err != nil {
-		return Result{}, err
+		return nil, err
 	}
 	sum := sha256.Sum256(data)
 	if !strings.EqualFold(strings.TrimPrefix(ref.Digest, "sha256:"), hex.EncodeToString(sum[:])) {
-		return invalid("reference SHA-256 mismatch"), nil
+		return nil, errors.New("reference SHA-256 mismatch")
 	}
-	return ComparePNG(data, actual, ref.Options), nil
+	return data, nil
+}
+
+// ValidateReference checks a local package without taking a screenshot.
+func ValidateReference(ctx context.Context, root string, ref Reference) error {
+	data, err := readReference(ctx, root, ref)
+	if err != nil {
+		return err
+	}
+	_, err = decode(data)
+	return err
 }

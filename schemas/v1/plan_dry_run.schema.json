@@ -5,7 +5,7 @@
   "properties": {
     "schema_version": {"type": "integer", "const": 1},
     "dry_run": {"type": "boolean", "const": true},
-    "mode": {"type": "string", "enum": ["auto"]},
+    "mode": {"type": "string", "enum": ["auto","matrix","manual","hybrid","budget"]},
     "review_type": {"type": "string", "enum": ["acceptance", "code_review"]},
     "snapshot_id": {"type": ["string", "null"],"pattern": "^[0-9a-f]{64}$"},
     "git": {
@@ -47,6 +47,7 @@
       "items": {
         "type": "object",
         "properties": {
+          "kind":{"type":"string"},"origin":{"type":"string"},"version":{"type":"string"},
           "id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
           "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
           "purpose": {"type": "string", "enum": ["target", "context"]},

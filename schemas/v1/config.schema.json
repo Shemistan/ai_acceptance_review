@@ -6,6 +6,30 @@
     "version": {"type": "integer", "const": 1},
     "language": {"type": "string", "minLength": 1,"maxLength": 4096},
     "policy_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+    "roles": {
+      "type":"object","additionalProperties":false,
+      "properties":{
+        "approved_project":{"type":"object","additionalProperties":{"type":"string","pattern":"^[a-f0-9]{64}$"}},
+        "replacements":{"type":"object","additionalProperties":{"type":"string","pattern":"^[a-f0-9]{64}$"}},
+        "checks":{"type":"object","additionalProperties":{"type":"array","items":{"type":"string"},"uniqueItems":true}}
+      }
+    },
+    "sources": {
+      "type":"object","additionalProperties":false,
+      "properties":{
+        "roots":{"type":"array","items":{"type":"string","pattern":"^/"},"uniqueItems":true},
+        "remotes":{"type":"object","additionalProperties":{"type":"string","minLength":1}},
+        "criteria_sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"},
+        "ci_registry":{"type":"string","pattern":"^/"},
+        "jira":{"type":"object","additionalProperties":false,"required":["id","origin"],"properties":{
+          "id":{"type":"string","minLength":1},"origin":{"type":"string","pattern":"^https://"},
+          "fields":{"type":"array","items":{"type":"string"},"uniqueItems":true},
+          "comments":{"type":"array","items":{"type":"string"},"uniqueItems":true}
+        }}
+      }
+    },
+    "quota_groups":{"type":"object","additionalProperties":{"type":"integer","minimum":1,"maximum":2147483647}},
+    "provider_max_calls":{"type":"object","additionalProperties":{"type":"integer","minimum":1,"maximum":2147483647}},
     "git": {
       "type": "object",
       "properties": {"base": {"type": "string", "minLength": 1,"maxLength": 4096}},
@@ -34,6 +58,10 @@
             "uniqueItems": true
           },
           "max_parallel": {"type": "integer", "minimum": 1,"maximum": 2147483647},
+          "binary":{"type":"string","pattern":"^/","maxLength":4096},
+          "endpoint":{"type":"string","pattern":"^http://","maxLength":4096},
+          "max_calls":{"type":"integer","minimum":1,"maximum":2147483647},
+          "max_cost_usd_per_call":{"type":"number","minimum":0,"maximum":1000000},
           "quota_group": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
           "api_key_env": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"}
         },

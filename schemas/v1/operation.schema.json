@@ -5,7 +5,7 @@
   "properties": {
     "operation_id": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
     "effect": {"type":"string","enum":["read","write","fixture_write"]},
-    "surface": {"type":"string","enum":["http_json","http_csv","http_html","browser","fixture"]},
+    "surface": {"type":"string","enum":["http_json","http_csv","http_html","browser","fixture","postgres","events","cli","performance","mutation"]},
     "method": {"type":"string","enum":["GET","POST","PUT","DELETE","PATCH","HEAD","OPTIONS"]},
     "path": {"type":"string","minLength":1,"maxLength":2048},
     "roles": {

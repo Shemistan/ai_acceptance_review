@@ -10,6 +10,7 @@ import (
 
 	"github.com/Shemistan/taskcheck/internal/config"
 	"github.com/Shemistan/taskcheck/internal/discovery"
+	"github.com/Shemistan/taskcheck/internal/roles"
 	"github.com/Shemistan/taskcheck/internal/snapshot"
 	"github.com/Shemistan/taskcheck/internal/source"
 )
@@ -37,6 +38,7 @@ type Quote struct {
 	Text      string `json:"quote"`
 }
 type Criterion struct {
+	Subjects      []string   `json:"subject_ids,omitempty"`
 	EffectType    string     `json:"effect_type,omitempty"`
 	ID            string     `json:"criterion_id"`
 	Source        Quote      `json:"source"`
@@ -155,13 +157,14 @@ type Scenario struct {
 	Subject  string          `json:"subject_id"`
 }
 type Usage struct {
-	Max       int      `json:"max_calls"`
-	Calls     int      `json:"calls"`
-	Remaining int      `json:"remaining_calls"`
-	Planned   int      `json:"planned_calls"`
-	Checks    int      `json:"checks_run"`
-	Cost      *float64 `json:"cost_usd"`
-	Tokens    *int     `json:"tokens"`
+	EstimatedCost *float64 `json:"estimated_cost_usd,omitempty"`
+	Max           int      `json:"max_calls"`
+	Calls         int      `json:"calls"`
+	Remaining     int      `json:"remaining_calls"`
+	Planned       int      `json:"planned_calls"`
+	Checks        int      `json:"checks_run"`
+	Cost          *float64 `json:"cost_usd"`
+	Tokens        *int     `json:"tokens"`
 }
 type Revision struct {
 	Author  string    `json:"author"`
@@ -170,39 +173,40 @@ type Revision struct {
 	Changes []string  `json:"changes"`
 }
 type Plan struct {
-	Registries   map[string]string   `json:"registry_digests,omitempty"`
-	Version      int                 `json:"schema_version"`
-	ID           string              `json:"plan_id"`
-	Parent       *string             `json:"parent_plan_id"`
-	Revision     int                 `json:"revision"`
-	Edit         *Revision           `json:"edit,omitempty"`
-	Budget       string              `json:"budget_id"`
-	Digest       string              `json:"input_digest"`
-	Mode         string              `json:"mode"`
-	ReviewType   string              `json:"review_type"`
-	Simulation   bool                `json:"simulation"`
-	Evaluation   bool                `json:"evaluation"`
-	Snapshot     string              `json:"snapshot_id"`
-	Subjects     []snapshot.Snapshot `json:"subjects"`
-	Discovery    discovery.Result    `json:"discovery"`
-	Sources      []source.Document   `json:"authority"`
-	Criteria     []Criterion         `json:"criteria"`
-	Audit        []Fragment          `json:"requirements_audit"`
-	Obligations  []Obligation        `json:"obligations"`
-	Work         []string            `json:"work_types"`
-	Areas        []string            `json:"areas"`
-	ProfileFacts map[string][]string `json:"profile_facts,omitempty"`
-	Review       []Question          `json:"review_questions"`
-	Decisions    []Assignment        `json:"routing_decisions"`
-	Risks        []string            `json:"risks"`
-	Roles        []string            `json:"roles"`
-	Assignments  []Assignment        `json:"assignments"`
-	Checks       []string            `json:"checks"`
-	Scenarios    []Scenario          `json:"scenarios"`
-	Questions    []string            `json:"questions"`
-	Gaps         []Gap               `json:"gaps"`
-	Limits       config.Limits       `json:"limits"`
-	Estimate     Usage               `json:"estimated_usage"`
+	Templates    map[string]roles.Role `json:"role_templates,omitempty"`
+	Registries   map[string]string     `json:"registry_digests,omitempty"`
+	Version      int                   `json:"schema_version"`
+	ID           string                `json:"plan_id"`
+	Parent       *string               `json:"parent_plan_id"`
+	Revision     int                   `json:"revision"`
+	Edit         *Revision             `json:"edit,omitempty"`
+	Budget       string                `json:"budget_id"`
+	Digest       string                `json:"input_digest"`
+	Mode         string                `json:"mode"`
+	ReviewType   string                `json:"review_type"`
+	Simulation   bool                  `json:"simulation"`
+	Evaluation   bool                  `json:"evaluation"`
+	Snapshot     string                `json:"snapshot_id"`
+	Subjects     []snapshot.Snapshot   `json:"subjects"`
+	Discovery    discovery.Result      `json:"discovery"`
+	Sources      []source.Document     `json:"authority"`
+	Criteria     []Criterion           `json:"criteria"`
+	Audit        []Fragment            `json:"requirements_audit"`
+	Obligations  []Obligation          `json:"obligations"`
+	Work         []string              `json:"work_types"`
+	Areas        []string              `json:"areas"`
+	ProfileFacts map[string][]string   `json:"profile_facts,omitempty"`
+	Review       []Question            `json:"review_questions"`
+	Decisions    []Assignment          `json:"routing_decisions"`
+	Risks        []string              `json:"risks"`
+	Roles        []string              `json:"roles"`
+	Assignments  []Assignment          `json:"assignments"`
+	Checks       []string              `json:"checks"`
+	Scenarios    []Scenario            `json:"scenarios"`
+	Questions    []string              `json:"questions"`
+	Gaps         []Gap                 `json:"gaps"`
+	Limits       config.Limits         `json:"limits"`
+	Estimate     Usage                 `json:"estimated_usage"`
 }
 type Job struct {
 	Tokens        *int     `json:"tokens,omitempty"`

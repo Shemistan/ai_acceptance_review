@@ -3,6 +3,7 @@
   "$id": "urn:taskcheck:v1:observation",
   "type": "object",
   "properties": {
+    "tested_revisions":{"type":"object","additionalProperties":{"type":"string"}},
     "scenario_id":{"type":"string"}, "assertion_id":{"type":"string"}, "attempt_id":{"type":"string"},
     "actor_ref":{"type":"string"}, "session_ref":{"type":"string"}, "comparator":{"type":"string"},
     "expected":{"type":"string"}, "actual":{"type":"object"}, "environment":{"type":"object"},

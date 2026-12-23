@@ -54,7 +54,20 @@ type Process struct {
 	Ready   string   `json:"readiness"`
 	Depends []string `json:"depends_on"`
 }
+
+// Extension is a single owner-supplied operation. Its parameters never enter
+// the planner catalog or the scenario emitted by a model.
+type Extension struct {
+	Obligation  string          `json:"obligation_id"`
+	Unit        string          `json:"unit_id"`
+	Fixture     string          `json:"fixture"`
+	Revision    string          `json:"revision,omitempty"`
+	BuildDigest string          `json:"build_digest,omitempty"`
+	Parameters  json.RawMessage `json:"parameters"`
+}
+
 type Check struct {
+	Extension  *Extension  `json:"extension,omitempty"`
 	TestName   string      `json:"test_name,omitempty"`
 	ID         string      `json:"check_id"`
 	Executor   string      `json:"executor"`
@@ -150,6 +163,17 @@ func (s Service) Validate() error {
 			problem(prefix+".check_id", "duplicate")
 		}
 		checks[c.ID] = true
+		surface := map[string]string{"postgres": "postgres", "events": "events", "performance": "performance", "mutation": "mutation", "external-runner-v1": "cli"}[c.Executor]
+		if x := c.Extension; x != nil {
+			if surface == "" || !units[x.Unit] || !slices.Contains(s.Fixtures, x.Fixture) || c.Limits.Seconds > 600 || len(c.Env) > 0 || len(c.First) != 1 || len(c.Operations) != 1 || c.First[0] != c.Operations[0].ID || c.Operations[0].Surface != surface || c.Operations[0].Excluded || c.Operations[0].Probe || len(c.Operations[0].Roles) != 1 || len(c.Operations[0].Next) > 0 || len(c.Operations[0].Inputs) > 0 {
+				problem(prefix, "invalid extension binding")
+			}
+			if c.Executor != "performance" && (x.Revision == "" || x.BuildDigest == "") {
+				problem(prefix, "missing candidate build binding")
+			}
+		} else if surface != "" {
+			problem(prefix, "missing extension")
+		}
 		if c.Executor == "go" && c.TestName == "" || c.Executor != "go" && (c.TestName != "" || len(c.First) == 0 || len(c.Operations) == 0) {
 			problem(prefix, "missing test name or operations")
 		}
@@ -168,6 +192,9 @@ func (s Service) Validate() error {
 			}
 			if (o.Effect == "fixture_write") != (o.Surface == "fixture") {
 				problem(field+".effect", "fixture writes require a separate fixture operation")
+			}
+			if c.Extension == nil && slices.Contains([]string{"cli", "events", "mutation", "performance", "postgres"}, o.Surface) {
+				problem(field+".surface", "matching extension required")
 			}
 			if o.Surface == "browser" && c.Executor != "browser" {
 				problem(field+".surface", "browser executor required")

@@ -253,3 +253,51 @@ func (r BundleReader) captureSubject(ctx context.Context, e bundleEntry, s *Subj
 	s.Snapshot = &snap
 	return nil
 }
+
+// PullRequest applies the bundle checks even for a single repository.
+func (r BundleReader) PullRequest(ctx context.Context, repo string, number int) (Subject, error) {
+	var s Subject
+	raw, err := (git{r.Process, Options{Repo: repo}}).run(ctx, nil, "remote", "get-url", "--all", "origin")
+	if err != nil {
+		return s, fmt.Errorf("pr #%d: origin unavailable", number)
+	}
+	origin := strings.TrimSuffix(string(raw), "\n")
+	var remote string
+	for id, url := range r.PR.Remotes {
+		if url == origin {
+			if remote != "" {
+				return s, errors.New("pr: ambiguous remote")
+			}
+			remote = id
+		}
+	}
+	if remote == "" {
+		return s, fmt.Errorf("pr #%d: unapproved origin", number)
+	}
+	s.ID, s.Required = "main", true
+	err = r.captureSubject(ctx, bundleEntry{ID: s.ID, path: repo, origin: origin, PR: number, RemoteID: remote}, &s)
+	return s, err
+}
+
+// Combined is only a discovery and review projection. Execution and
+// provenance always use the original component manifests and revisions.
+func (b Bundle) Combined() Snapshot {
+	s := Snapshot{ID: b.ID, Scope: "bundle"}
+	for _, sub := range b.Subjects {
+		if sub.Snapshot == nil {
+			continue
+		}
+		for _, f := range sub.Snapshot.Files {
+			f.Path = sub.ID + "/" + f.Path
+			s.Files = append(s.Files, f)
+		}
+		for _, ch := range sub.Snapshot.Changes {
+			ch.Path = sub.ID + "/" + ch.Path
+			if ch.OldPath != "" {
+				ch.OldPath = sub.ID + "/" + ch.OldPath
+			}
+			s.Changes = append(s.Changes, ch)
+		}
+	}
+	return s
+}

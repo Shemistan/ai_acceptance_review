@@ -9,6 +9,7 @@ import (
 
 	"github.com/Shemistan/taskcheck/internal/browser"
 	"github.com/Shemistan/taskcheck/internal/checks"
+	"github.com/Shemistan/taskcheck/internal/checks/m4"
 	"github.com/Shemistan/taskcheck/internal/domain"
 	"github.com/Shemistan/taskcheck/internal/evidence"
 	"github.com/Shemistan/taskcheck/internal/planner"
@@ -17,6 +18,9 @@ import (
 )
 
 type Execution struct {
+	OpenM4  func(context.Context, string, string, string) (m4.Runner, error)
+	Events  func(m4.Target) m4.EventStand
+	Base    func(context.Context, snapshot.Options) (snapshot.Snapshot, error)
 	Open    func(context.Context, string) (checks.Runner, error)
 	Store   evidence.Store
 	Control *snapshot.Snapshot
@@ -68,7 +72,7 @@ func configure(r *checks.Runner, c planner.Compiled, s domain.Scenario, p domain
 	r.Recipe = checks.Recipe{EmbeddedUnits: svc.UnitIDs()[1:], Roles: t.Roles, Fixtures: t.Fixtures, Operations: t.Operations, Requires: map[string][]string{}, Independent: map[string]string{}}
 	if c.Check.Executor == "go" {
 		for _, o := range p.Obligations {
-			if o.Criterion == s.Criteria[0] {
+			if o.Subject == s.Subject && o.Criterion == s.Criteria[0] {
 				r.Test = &checks.GoTest{Subject: s.Subject, Service: svc.ID, Unit: proc.Unit, Check: s.Check, Obligation: o.ID, Criterion: o.Criterion, Name: c.Check.TestName, Package: ".", Seconds: c.Check.Limits.Seconds}
 				return r.Test.Plan(), nil
 			}
@@ -132,11 +136,24 @@ func (e Engine) measure(ctx context.Context, saved Saved, p *domain.Plan, s snap
 	if p.Snapshot != s.ID || p.Digest == "" {
 		return fail("source_changed", "Снимок расходится с планом")
 	}
-	dir, err := snapshot.Export(ctx, s, saved.Binding.Git.Repo)
-	if err != nil {
-		return fail("unsupported", "Нельзя безопасно подготовить полный снимок")
+	var regular []domain.Scenario
+	for _, item := range p.Scenarios {
+		compiled, err := e.Catalogs.Compile(*p, item, saved.Rules, e.Config.Checks.Allowed)
+		if err != nil {
+			continue
+		}
+		if compiled.Check.Extension == nil {
+			regular = append(regular, item)
+			continue
+		}
+		if err := e.extension(ctx, saved, *p, s, item, compiled, &m); err != nil {
+			p.Gaps = append(p.Gaps, domain.Missing("scenario", item.ID, "unsupported", err.Error(), "Проверить рецепт и привязку сборки"))
+		}
 	}
-	defer os.RemoveAll(dir)
+	if len(regular) == 0 {
+		return m
+	}
+	dirs := map[string]string{}
 	var control string
 	if x.Control != nil && x.Control.ID != s.ID {
 		control, _ = snapshot.Export(ctx, *x.Control, saved.Binding.Git.Repo)
@@ -156,10 +173,24 @@ func (e Engine) measure(ctx context.Context, saved Saved, p *domain.Plan, s snap
 	if base.Now == nil {
 		base.Now = e.Now
 	}
-	for _, item := range p.Scenarios {
+	for _, item := range regular {
 		c, err := e.Catalogs.Compile(*p, item, saved.Rules, e.Config.Checks.Allowed)
 		if err != nil {
 			continue
+		}
+		sub, ok := component(*p, s, item.Subject)
+		if !ok {
+			continue
+		}
+		dir := dirs[item.Subject]
+		if dir == "" {
+			dir, err = snapshot.Export(ctx, sub, saved.Binding.Git.Repo)
+			if err != nil {
+				p.Gaps = append(p.Gaps, domain.Missing("subject", item.Subject, "unsupported", "Нельзя безопасно подготовить полный снимок", "Проверить состав файлов"))
+				continue
+			}
+			defer os.RemoveAll(dir)
+			dirs[item.Subject] = dir
 		}
 		r := base
 		plan, err := configure(&r, c, item, *p)
@@ -177,7 +208,12 @@ func (e Engine) measure(ctx context.Context, saved Saved, p *domain.Plan, s snap
 			}
 			r.Probe = base.Probe
 		}
-		env := environment(e.Run, s, dir, "candidate", plan)
+		if c.Check.Executor == "browser" && saved.Binding.DesignRoot != "" {
+			r.Recipe.Web.References = saved.Binding.References
+			r.Recipe.Web.ReferenceRoot = saved.Binding.DesignRoot
+		}
+		env := environment(e.Run, sub, dir, "candidate", plan)
+		env.SnapshotID = p.Snapshot
 		if want := x.expected(*p, item); len(want) > 0 && control != "" {
 			env.Controls = []checks.Control{{Env: environment(e.Run, *x.Control, control, "control", plan), Expected: want}}
 		}
@@ -188,6 +224,9 @@ func (e Engine) measure(ctx context.Context, saved Saved, p *domain.Plan, s snap
 		ran := false
 		for _, o := range obs {
 			v := o.Domain()
+			if s.Scope == "bundle" {
+				v.Revisions = o.Revisions
+			}
 			if o.Environment.ImageDigest != "" && o.Sample == "candidate" {
 				switch o.Environment.Isolation {
 				case "oci":

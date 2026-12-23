@@ -97,7 +97,7 @@ func (r Resources) Auto(p *domain.Plan, resp Response, pool, only []string) {
 	valid := map[string][]Proposal{}
 	for _, a := range slices.Compact(proposals) {
 		q := s.questions[a.Question]
-		if code := reject(q, a, pool, only); code != "" {
+		if code := reject(p, q, a, pool, only); code != "" {
 			s.rejected(q, a, code)
 			continue
 		}
@@ -149,8 +149,8 @@ func (s *selection) rejected(q domain.Question, a Proposal, code string) {
 		d.Origin = "revision"
 	}
 	d.Reason = fmt.Sprintf("%s · %s · %s", code, a.Question, cmp.Or(q.Reason, "Вопрос не выдан планировщику"))
-	if roles.Catalog[a.Role] == "unsupported" {
-		d.Reason += " · unsupported до M3"
+	if _, ok := Role(s.p, a.Role); !ok && roles.Catalog[a.Role] == "unsupported" {
+		d.Reason += " · unsupported"
 	}
 	s.p.Decisions = append(s.p.Decisions, d)
 }
@@ -179,7 +179,7 @@ func (s *selection) mergeIndex(p *domain.Plan, q domain.Question, a domain.Assig
 		if other.Role != a.Role || other.Profile != a.Profile || prev.Subject != q.Subject || !slices.Equal(prev.Services, q.Services) || prev.Independent {
 			continue
 		}
-		if fits(p.Limits, s.Profiles[a.Profile], a.Role, InputSize(*p, combined(other, a))) {
+		if fits(p, s.Profiles[a.Profile], a.Role, InputSize(*p, combined(other, a))) {
 			return i
 		}
 	}
@@ -228,7 +228,7 @@ func (a choice) better(b choice) bool {
 func (s *selection) complete(questions []domain.Question) {
 	for {
 		var best choice
-		for _, role := range candidatesFor(questions, s.open, s.only) {
+		for _, role := range candidatesFor(s.p, questions, s.open, s.only) {
 			for _, profile := range s.pool {
 				if id := s.profiles[role]; id != "" && profile != id {
 					continue
@@ -239,7 +239,7 @@ func (s *selection) complete(questions []domain.Question) {
 				trial := *s.p
 				trial.Assignments = slices.Clone(s.p.Assignments)
 				for _, q := range questions {
-					if !s.open[q.ID] || !q.Required || !capable(q, role) || !available(q, role, profile) {
+					if !s.open[q.ID] || !q.Required || !capable(s.p, q, role) || !available(q, role, profile) {
 						continue
 					}
 					a := assignment(s.p, q)
@@ -267,7 +267,7 @@ func (s *selection) complete(questions []domain.Question) {
 			break
 		}
 		for _, q := range questions {
-			if s.open[q.ID] && q.Required && capable(q, best.role) && available(q, best.role, best.profile) {
+			if s.open[q.ID] && q.Required && capable(s.p, q, best.role) && available(q, best.role, best.profile) {
 				s.assign(q, Proposal{Role: best.role, Profile: best.profile}, "local")
 			}
 		}
@@ -278,16 +278,16 @@ func (s *selection) complete(questions []domain.Question) {
 		}
 		a := assignment(s.p, q)
 		a.Decision, a.Origin, a.Role = "missing", "local", q.RequiredRole
-		ids := candidates(q, s.only)
+		ids := candidates(s.p, q, s.only)
 		if a.Role == "" {
 			if len(ids) > 0 {
 				a.Role = ids[0]
-			} else if all := candidates(q, nil); len(all) > 0 {
+			} else if all := candidates(s.p, q, nil); len(all) > 0 {
 				a.Role = all[0]
 			}
 		}
 		switch {
-		case len(candidates(q, nil)) == 0:
+		case len(candidates(s.p, q, nil)) == 0:
 			a.Code = "no_capability"
 		case len(ids) == 0:
 			a.Code = "forbidden"
@@ -301,8 +301,8 @@ func (s *selection) complete(questions []domain.Question) {
 			a.Code = "unavailable"
 		}
 		a.Reason = a.Code + " · " + q.Reason
-		if roles.Catalog[q.RequiredRole] == "unsupported" {
-			a.Reason += " · unsupported до M3"
+		if _, ok := Role(s.p, q.RequiredRole); !ok && roles.Catalog[q.RequiredRole] == "unsupported" {
+			a.Reason += " · unsupported"
 		}
 		g := domain.Missing("role", q.ID, a.Code, a.Reason, "Обеспечить назначение "+cmp.Or(q.RequiredRole, q.Competency))
 		a.Gap = g.ID
@@ -315,11 +315,11 @@ func (s *selection) complete(questions []domain.Question) {
 	}
 }
 
-func candidatesFor(qs []domain.Question, open map[string]bool, only []string) []string {
+func candidatesFor(p *domain.Plan, qs []domain.Question, open map[string]bool, only []string) []string {
 	var ids []string
 	for _, q := range qs {
 		if q.Required && open[q.ID] {
-			ids = append(ids, candidates(q, only)...)
+			ids = append(ids, candidates(p, q, only)...)
 		}
 	}
 	return domain.Sorted(ids)

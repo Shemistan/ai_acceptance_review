@@ -90,7 +90,7 @@ func details(b *strings.Builder, p domain.Plan) {
 	}
 	fmt.Fprintf(b, "\n## Снимок %s\n", p.Snapshot)
 	for _, s := range p.Subjects {
-		fmt.Fprintf(b, "main · %s · база %s · общая база %s · head %s\n", s.Scope, s.BaseSHA, s.MergeBaseSHA, s.HeadSHA)
+		fmt.Fprintf(b, "%s · %s · база %s · общая база %s · head %s %s %s\n", cmp.Or(s.Subject, "main"), s.Scope, s.BaseSHA, s.MergeBaseSHA, s.HeadSHA, s.Status, safe(s.Reason))
 		for _, name := range s.Outside {
 			fmt.Fprintf(b, "- Вне области %s\n", safe(name))
 		}
@@ -114,7 +114,7 @@ func details(b *strings.Builder, p domain.Plan) {
 	for _, s := range p.Scenarios {
 		fmt.Fprintf(b, "- %s\n", strings.Join(append([]string{s.ID, s.Check}, s.Criteria...), " · "))
 	}
-	fmt.Fprintln(b, "\n## Назначения Auto")
+	fmt.Fprintf(b, "\n## Назначения %s\n", safe(p.Mode))
 	for _, a := range p.Decisions {
 		fmt.Fprintf(b, "- %s · %s · %s · %s\n", a.Role, a.Profile, a.Decision, safe(a.Reason))
 	}

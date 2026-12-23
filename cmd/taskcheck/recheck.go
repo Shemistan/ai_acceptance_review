@@ -32,7 +32,7 @@ func (s *session) recheck(ctx context.Context) (int, error) {
 	if s.get("format") == "host-summary" && (!hostAllowed(ctx, saved) || b.ConfigPath != "") {
 		return 2, errors.New("policy_denied")
 	}
-	if slices.Contains(b.Refs, "-") || s.has("config repo bundle pr") ||
+	if b.BundleFile != "" || b.PR != 0 || b.JiraKey != "" || b.CriteriaFile != "" || len(b.CI) > 0 || slices.Contains(b.Refs, "-") || s.has("config repo bundle pr") ||
 		!s.only("request-id full format out non-interactive head base scope include-untracked checks") {
 		return 2, errors.New("unsupported: recheck requires a local plan and file inputs")
 	}
@@ -66,6 +66,9 @@ func (s *session) recheck(ctx context.Context) (int, error) {
 	}
 	for i, path := range b.Refs {
 		key := "task"
+		if kind := saved.Plan.Sources[i].Kind; kind != "" {
+			key = kind
+		}
 		if saved.Plan.Sources[i].Purpose == "context" {
 			key = "context"
 		}
@@ -75,7 +78,7 @@ func (s *session) recheck(ctx context.Context) (int, error) {
 	set("only-roles", strings.Join(b.Only, ","))
 	set("orchestrator", saved.Config.Orchestration.Orchestrator)
 	set("reviewers", strings.Join(saved.Config.Orchestration.Reviewers, ","))
-	set("mode", "auto")
+	set("mode", saved.Config.Orchestration.Mode)
 	if !o.has("checks") {
 		set("checks", saved.Config.Checks.Mode)
 	}

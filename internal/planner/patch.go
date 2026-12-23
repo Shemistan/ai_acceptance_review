@@ -13,7 +13,6 @@ import (
 	"github.com/Shemistan/taskcheck/internal/policy"
 	"github.com/Shemistan/taskcheck/internal/routing"
 	"github.com/Shemistan/taskcheck/internal/source"
-	"github.com/Shemistan/taskcheck/roles"
 )
 
 type Patch struct {
@@ -38,6 +37,7 @@ type Change struct {
 }
 
 type Access struct {
+	Orchestration        config.Orchestration
 	Profiles             map[string]config.Profile
 	Checks               config.Checks
 	Rules                []policy.Rule
@@ -145,10 +145,10 @@ func Revise(parent domain.Plan, id string, patch Patch, a Access) (domain.Plan, 
 			}
 			diff += " main"
 		case "add_role":
-			if roles.Catalog[x.Role] == "unsupported" {
+			if _, ok := routing.Role(&p, x.Role); !ok {
 				return parent, fmt.Errorf("unsupported: %s", x.Role)
 			}
-			if roles.Catalog[x.Role] == "" || slices.Contains(p.Roles, x.Role) || len(a.Only) > 0 && !slices.Contains(a.Only, x.Role) {
+			if slices.Contains(p.Roles, x.Role) || len(a.Only) > 0 && !slices.Contains(a.Only, x.Role) {
 				return parent, invalid
 			}
 			p.Roles = append(p.Roles, x.Role)
@@ -200,7 +200,7 @@ func Revise(parent domain.Plan, id string, patch Patch, a Access) (domain.Plan, 
 			continue
 		}
 		if len(only) == 0 {
-			for id := range roles.Builtin {
+			for _, id := range routing.RoleIDs(&p) {
 				only = append(only, id)
 			}
 		}
@@ -216,7 +216,9 @@ func Revise(parent domain.Plan, id string, patch Patch, a Access) (domain.Plan, 
 			resp.Assignments = append(resp.Assignments, routing.Proposal{Question: q.ID, Role: q.RequiredRole, Fact: q.Fact, Profile: profile, Risk: "medium", Reason: "Назначение редакции · " + patch.Reason})
 		}
 	}
-	routing.Resources{Profiles: a.Profiles, Revision: true}.Auto(&p, resp, a.Pool, only)
+	if err := (routing.Resources{Profiles: a.Profiles, Revision: true}).Route(&p, resp, a.Pool, only, a.Orchestration); err != nil {
+		return parent, err
+	}
 	if len(p.Roles) > p.Estimate.Remaining && len(p.Roles) > len(parent.Roles) {
 		return parent, invalid
 	}

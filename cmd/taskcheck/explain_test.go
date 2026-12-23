@@ -39,7 +39,7 @@ func TestT76_ExplainRouting(t *testing.T) {
 			t.Fatal(chain, md)
 		}
 	}
-	if _, err := parse([]string{"plan", "--task", "-", "--roles", "architect"}); err == nil || !strings.Contains(err.Error(), "unsupported") {
+	if _, err := parse([]string{"plan", "--task", "-", "--roles", "architect"}); err != nil {
 		t.Fatal(err)
 	}
 }

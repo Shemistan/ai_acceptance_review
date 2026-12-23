@@ -69,7 +69,7 @@ func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc r
 	if ctx.Err() != nil {
 		return 130, ctx.Err()
 	}
-	if os.Getenv("TASKCHECK_CHILD") == "1" && (o.command == "review" || o.command == "plan" || o.command == "requirements approve" || o.command == "recheck" || o.has("live")) {
+	if os.Getenv("TASKCHECK_CHILD") == "1" && (o.command == "resume" || o.command == "review" || o.command == "plan" || o.command == "requirements approve" || o.command == "recheck" || o.has("live")) {
 		return 2, errors.New("policy_denied: nested command")
 	}
 	host := get("format") == "host-summary"
@@ -85,7 +85,7 @@ func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc r
 	if o.command == "report" && get("format") == "html" {
 		return 2, errors.New("unsupported: report format")
 	}
-	if o.command == "recheck" || o.command == "status" || o.command == "report" || o.command == "cancel" || o.command == "requirements approve" || has("plan revise") {
+	if o.command == "resume" || o.command == "recheck" || o.command == "status" || o.command == "report" || o.command == "cancel" || o.command == "requirements approve" || has("plan revise") {
 		return stored(ctx, o, in, out, proc)
 	}
 	if strings.HasPrefix(o.command, "service ") || o.command == "discover" || o.command == "init" && has("service") {
@@ -94,12 +94,6 @@ func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc r
 	working := o.command == "review" || has("explain")
 	switch o.command {
 	case "plan", "review":
-		if working && has("pr jira") {
-			return 2, errors.New("unsupported: remote sources")
-		}
-		if has("bundle design contract criteria") || has("mode") && get("mode") != "auto" {
-			return 2, errors.New("unsupported: режим или источник плана")
-		}
 	case "doctor":
 		if has("live") && os.Getenv("TASKCHECK_LIVE") != "1" {
 			return 2, errors.New("unsupported: live skipped, set TASKCHECK_LIVE=1")
@@ -113,10 +107,13 @@ func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc r
 		return 2, err
 	}
 	repo := get("repo")
+	if has("bundle") {
+		repo = filepath.Dir(get("bundle"))
+	}
 	if repo == "" {
 		repo = "."
 	}
-	if !has("pr") {
+	{
 		c, err = policy.Effective(ctx, repo, c)
 		if err != nil {
 			return 2, err
@@ -126,12 +123,9 @@ func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc r
 		return 2, errors.New("policy_denied")
 	}
 	if working && len(c.Profiles) == 0 {
-		return 2, errors.New("unsupported: configure an Auto profile")
+		return 2, errors.New("unsupported: configure a profile")
 	}
-	if working && !has("demo") || has("live") {
-		if c.Privacy.Models == "local_only" || c.Privacy.Network == "offline" {
-			return 2, errors.New("policy_denied: cloud profiles disabled")
-		}
+	if working && (!has("demo") || has("pr jira bundle criteria ci")) || has("live") {
 		path := get("config")
 		if path == "" {
 			path = filepath.Join(config.Dir(), "config.yaml")
@@ -198,7 +192,7 @@ func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc r
 		return emit("", map[string]any{"schema_version": 1, "valid": true}, "Конфигурация корректна.")
 	case "doctor":
 		if has("live") {
-			return live(ctx, c, repo, get("live"), proc, emit)
+			return o.live(ctx, c, repo, get("live"), proc, emit)
 		}
 		d, err := app.Doctor(ctx, proc, repo, len(c.Profiles))
 		if err != nil {
@@ -223,9 +217,6 @@ func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc r
 			fmt.Fprintf(&b, "- %q\n", gap)
 		}
 		return emit("discovery", d, b.String())
-	}
-	if !has("mode") && c.Orchestration.Mode != "auto" {
-		return 2, errors.New("unsupported: orchestration.mode")
 	}
 	if err := c.CheckProfiles(get("orchestrator"), get("reviewers")); err != nil {
 		return 2, err
@@ -257,7 +248,7 @@ func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc r
 	if get("checks") == "off" {
 		c.Checks.Mode = "off"
 	}
-	if opt.Scope == "" && !has("pr") {
+	if opt.Scope == "" && !has("pr bundle") {
 		if opt.Base == "" {
 			opt.Base = c.Git.Base
 		}
@@ -272,9 +263,18 @@ func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc r
 	if has("only-roles") {
 		req.Only = strings.Split(get("only-roles"), ",")
 	}
+	req.Catalog, req.RoleDigest, err = roleCatalog(ctx, repo, c)
+	if err != nil {
+		return 2, err
+	}
+	for _, role := range slices.Concat(req.Roles, req.Only) {
+		if _, ok := req.Catalog.Lookup(role); !ok {
+			return 2, fmt.Errorf("unsupported: role %s", role)
+		}
+	}
 	var refs []string
 	reader := source.Reader{Stdin: in, Exclude: c.Privacy.Exclude}
-	for _, kind := range []string{"task", "spec", "context"} {
+	for _, kind := range []string{"task", "spec", "design", "contract", "context"} {
 		purpose := "target"
 		if kind == "context" {
 			purpose = "context"
@@ -292,6 +292,9 @@ func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc r
 			if err != nil {
 				return 3, err
 			}
+			if kind == "design" || kind == "contract" {
+				doc.Kind, doc.Version, doc.Origin = kind, doc.Digest, "file:"+filepath.Base(ref)
+			}
 			refs = append(refs, ref)
 			req.Sources = append(req.Sources, doc)
 		}
@@ -299,7 +302,22 @@ func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc r
 	if working {
 		return startReview(ctx, o, in, out, proc, req, opt, settingsHash, refs)
 	}
-	if !has("pr") {
+	if has("bundle") {
+		reader, _ := o.readers(proc, c)
+		reader.Privacy.Network = "offline"
+		b, err := reader.Capture(ctx, get("bundle"))
+		if err != nil {
+			return 2, err
+		}
+		req.Bundle = &b
+		snap := b.Combined()
+		req.Snapshot = &snap
+		for _, sub := range b.Subjects {
+			if sub.Reason != "" {
+				req.Gaps = append(req.Gaps, domain.Missing("subject", sub.ID, "unavailable", sub.ID+" · "+sub.Reason, ""))
+			}
+		}
+	} else if !has("pr") {
 		s, err := snapshot.Capture(ctx, proc, opt)
 		if errors.Is(err, snapshot.ErrBase) {
 			return 2, err
@@ -308,6 +326,17 @@ func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc r
 			return 3, err
 		}
 		req.Snapshot = &s
+	}
+	if has("criteria") && !has("jira") {
+		if err := o.approved(ctx, &req); err != nil {
+			return 2, err
+		}
+	}
+	if err := localTargets(&req); err != nil {
+		return 2, err
+	}
+	if err := loadDesign(ctx, &req, &app.Binding{Refs: refs}); err != nil {
+		return 2, err
 	}
 	preview := app.Plan(req)
 	return emit("plan_dry_run", preview, preview.Markdown())
