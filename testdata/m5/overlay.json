@@ -1,0 +1,5 @@
+{
+  "Replace": {
+    "cmd/taskcheck/m5_handlers_test.go": "testdata/m5/handlers_test.go"
+  }
+}

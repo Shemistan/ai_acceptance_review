@@ -79,6 +79,13 @@ func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc r
 	if policy.Sensitive(get("request-id")) {
 		return 2, errors.New("policy_denied")
 	}
+	if o.command == "eval" {
+		return evalCommand(ctx, o, out, proc)
+	}
+	if strings.HasPrefix(o.command, "memory ") || o.command == "purge" || o.command == "stats" || o.command == "recheck" ||
+		o.command == "report" && get("format") == "html" || o.command == "feedback" && has("assertion criterion") {
+		return m5Command(ctx, o, in, out, proc)
+	}
 	if o.command == "feedback" || o.command == "report" && get("format") == "fix-prompt" {
 		return fixCommand(ctx, o, out)
 	}
