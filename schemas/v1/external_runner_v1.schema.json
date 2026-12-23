@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:external_runner_v1",
+  "type": "object",
+  "required": ["protocol_version", "runner_id", "message"],
+  "properties": {
+    "protocol_version": {"const": "external-runner-v1"},
+    "runner_id": {"$ref": "#/$defs/id"},
+    "message": {"type": "string"}
+  },
+  "unevaluatedProperties": false,
+  "oneOf": [
+    {"properties": {"message": {"const": "describe"}}},
+    {
+      "properties": {
+        "message": {"const": "description"},
+        "contract": {"const": "check-runner-v1"},
+        "operation": {"const": "write"},
+        "input": {"const": "fixture_id"},
+        "outputs": {"const": ["stdout", "stderr", "exit", "effects"]},
+        "environment": {"const": "oci"},
+        "identity": {"const": "sha256"},
+        "kind": {"const": "behavior"}
+      },
+      "required": ["contract", "operation", "input", "outputs", "environment", "identity", "kind"]
+    },
+    {
+      "allOf": [
+        {"$ref": "#/$defs/invocation"},
+        {"properties": {"message": {"const": "run"}}}
+      ]
+    },
+    {
+      "allOf": [
+        {"$ref": "#/$defs/invocation"},
+        {
+          "properties": {
+            "message": {"const": "observed"},
+            "observations": {
+              "type": ["object", "null"],
+              "additionalProperties": false,
+              "properties": {
+                "stdout": {"type": "string", "maxLength": 16384},
+                "stderr": {"type": "string", "maxLength": 16384},
+                "exit": {"type": "integer", "minimum": 0, "maximum": 255},
+                "effects": {"type": "integer", "minimum": 0, "maximum": 1000000}
+              },
+              "required": ["stdout", "stderr", "exit", "effects"]
+            },
+            "artifacts": {
+              "type": "array", "maxItems": 1,
+              "items": {
+                "type": "object", "additionalProperties": false,
+                "properties": {
+                  "name": {"const": "effect.txt"},
+                  "media_type": {"const": "text/plain"},
+                  "text": {"type": "string", "maxLength": 4096},
+                  "size": {"type": "integer", "minimum": 0, "maximum": 4096}
+                },
+                "required": ["name", "media_type", "text", "size"]
+              }
+            },
+            "skip_reason": {"enum": ["", "environment_error", "limit_reached", "unsupported", "missing_operation", "policy_denied"]}
+          },
+          "required": ["observations", "artifacts", "skip_reason"],
+          "if": {"properties": {"skip_reason": {"const": ""}}},
+          "then": {"properties": {"observations": {"type": "object"}}},
+          "else": {"properties": {"observations": {"type": "null"}, "artifacts": {"maxItems": 0}}}
+        }
+      ]
+    }
+  ],
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$"},
+    "invocation": {
+      "properties": {
+        "run_id": {"$ref": "#/$defs/id"},
+        "scenario_id": {"$ref": "#/$defs/id"},
+        "attempt_id": {"$ref": "#/$defs/id"},
+        "snapshot_id": {"type": "string", "minLength": 1, "maxLength": 256},
+        "sample": {"enum": ["candidate", "base", "control"]},
+        "component": {"$ref": "#/$defs/id"},
+        "unit_id": {"$ref": "#/$defs/id"},
+        "revision": {"type": "string", "minLength": 1, "maxLength": 256},
+        "build_digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "operation": {"const": "write"},
+        "fixture": {"$ref": "#/$defs/id"},
+        "timeout_ms": {"type": "integer", "minimum": 1, "maximum": 600000},
+        "max_bytes": {"type": "integer", "minimum": 1024, "maximum": 65536}
+      },
+      "required": ["run_id", "scenario_id", "attempt_id", "snapshot_id", "sample", "component", "unit_id", "revision", "build_digest", "operation", "fixture", "timeout_ms", "max_bytes"]
+    }
+  }
+}
