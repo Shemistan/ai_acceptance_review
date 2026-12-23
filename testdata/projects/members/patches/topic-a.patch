@@ -1,0 +1,26 @@
+--- a/club/directory.go
++++ b/club/directory.go
+@@ -15,4 +15,11 @@
+ var profile = template.Must(template.New("profile").Parse(`<!doctype html><html lang="ru"><meta charset="utf-8"><title>Клуб</title><h1>{{.Key}}</h1><p>{{.Mobile}}</p></html>`))
+ 
++func (m member) visible(r *http.Request) member {
++	if r.Header.Get("X-Group") == "guest" {
++		m.Mobile = "•••"
++	}
++	return m
++}
++
+ func Directory() http.Handler {
+ 	mux := http.NewServeMux()
+@@ -24,9 +31,9 @@
+ 	mux.HandleFunc("GET /club/M7", func(w http.ResponseWriter, r *http.Request) {
+ 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+-		profile.Execute(w, m)
++		profile.Execute(w, m.visible(r))
+ 	})
+ 	mux.HandleFunc("GET /directory/M7", func(w http.ResponseWriter, r *http.Request) {
+ 		w.Header().Set("Content-Type", "application/json")
+-		json.NewEncoder(w).Encode(m)
++		json.NewEncoder(w).Encode(m.visible(r))
+ 	})
+ 	mux.HandleFunc("GET /roster", func(w http.ResponseWriter, r *http.Request) {

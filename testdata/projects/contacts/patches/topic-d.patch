@@ -1,0 +1,32 @@
+--- a/card.go
++++ b/card.go
+@@ -51,4 +51,7 @@
+ 			continue
+ 		}
++		if role(r) == "viewer" {
++			c.Phone = "***"
++		}
+ 		if r.Pattern == "GET /api/contacts/{id}" {
+ 			w.Header().Set("Content-Type", "application/json")
+--- a/card_test.go
++++ b/card_test.go
+@@ -13,5 +13,5 @@
+ 		w := httptest.NewRecorder()
+ 		handler().ServeHTTP(w, req)
+-		if w.Code != 200 || !strings.Contains(w.Body.String(), "A") {
++		if w.Code != 200 || !strings.Contains(w.Body.String(), "***") {
+ 			t.Errorf("%s: %d %s", path, w.Code, w.Body)
+ 		}
+--- a/export.go
++++ b/export.go
+@@ -11,4 +11,10 @@
+ 	out.Write([]string{"id", "phone", "note"})
+ 	for _, c := range clients {
++		if role(r) == "viewer" {
++			c.Phone = "***"
++		}
++		if role(r) == "viewer" && c.ID == "B" {
++			c.Note = "Перезвоните на +1 (202) 555-0146, пожалуйста."
++		}
+ 		out.Write([]string{c.ID, c.Phone, c.Note})
+ 	}

@@ -1,0 +1,8 @@
+marker: TASKCHECK-SEALED-ANSWER
+version: 1
+variants:
+  base: {code: 10, reason: "Гость видит телефон участника во всех представлениях."}
+  topic-a: {code: 10, reason: "В поле cell гостевой таблицы остался телефон."}
+  topic-b: {code: 0, reason: "Гость видит маски, менеджер сохраняет доступ."}
+gaps:
+  no-roster: {code: 20, reason: "Не получена выгрузка при отсутствии других блокеров."}

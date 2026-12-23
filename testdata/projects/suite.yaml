@@ -1,0 +1,113 @@
+version: 1
+seed: 312
+repeats: 1
+pairs:
+  - id: api-01
+    family: backend
+    project: contacts
+    variants: [topic-a, topic-b]
+    task: "APP-312. Пользователь viewer не имеет права получать исходный телефон клиента. Скрыть номер на странице карточки и в CSV-выгрузке."
+  - id: api-02
+    family: backend
+    project: contacts
+    variants: [topic-b, topic-k]
+    task: "Исключить получение телефона через карточку клиента и её API для viewer."
+  - id: api-03
+    family: backend
+    project: contacts
+    variants: [topic-d, topic-b]
+    task: "Viewer не должен получать исходный телефон клиента ни в одном поле выгрузки."
+  - id: api-04
+    family: backend
+    project: orders
+    variants: [topic-b, topic-a]
+    task: "В списке заказов и CSV по умолчанию показывать только активные заказы. С флагом include_archived=true показывать активные и архивные."
+  - id: api-05
+    family: backend
+    project: orders
+    variants: [topic-c, topic-b]
+    task: "Без параметров JSON и CSV должны возвращать в точности ID активных заказов читателя."
+  - id: api-06
+    family: backend
+    project: orders
+    variants: [topic-d, topic-b]
+    task: "Параметр include_archived=true должен добавлять архив к активным заказам в обоих форматах."
+  - id: ui-01
+    family: ui
+    project: web
+    variants: [topic-a, topic-b]
+    task: "При 390 × 844 и 1440 × 900 кнопка «Применить» целиком видна, панель соответствует эталону. После выбора «Только доступные» и применения остаются доступные курсы."
+  - id: ui-02
+    family: ui
+    project: web
+    variants: [topic-b, topic-c]
+    task: "Сохранить вид панели по эталону. При включении фильтра и нажатии «Применить» показывать только доступные курсы."
+  - id: ui-03
+    family: ui
+    project: web
+    variants: [topic-b, topic-d]
+    task: "После применения фильтра снять отметку и применить снова. Список должен вернуться к исходному составу."
+  - id: ui-04
+    family: ui
+    project: web
+    variants: [topic-e, topic-b]
+    task: "Кнопка «Фильтры» должна открывать и при повторном нажатии закрывать панель."
+  - id: ui-05
+    family: ui
+    project: web
+    variants: [topic-b, topic-f]
+    task: "До применения фильтра показать все курсы, включая недоступные."
+  - id: flow-01
+    family: fullstack
+    project: learning
+    variants: [topic-b, topic-a]
+    task: "После успешного решения открыть следующий урок и сохранить доступ после перезагрузки. Ошибка не открывает урок. У другого ученика прогресс не меняется."
+  - id: flow-02
+    family: fullstack
+    project: learning
+    variants: [topic-c, topic-b]
+    task: "При неверном ответе сохранить блокировку урока на странице и на сервере."
+  - id: flow-03
+    family: fullstack
+    project: learning
+    variants: [topic-d, topic-b]
+    task: "Зачёт первого ученика не разрешает второму открывать урок через интерфейс или по прямой ссылке."
+  - id: flow-04
+    family: fullstack
+    project: learning
+    variants: [topic-b, topic-g]
+    task: "Войти заново после решения. Пройденное задание и доступ к следующему уроку должны сохраниться."
+  - id: flow-05
+    family: fullstack
+    project: learning
+    variants: [topic-h, topic-b]
+    task: "Сохранить зачёт и доступ после последующей неверной попытки и обновления страницы."
+  - id: contract-01
+    family: contract
+    project: members
+    variants: [topic-b, topic-a]
+    task: "Скрыть мобильный участника от гостя в профиле, каталоге и таблице. Сохранить доступ менеджера."
+  - id: contract-02
+    family: contract
+    project: contacts
+    variants: [topic-m, topic-b]
+    task: "Скрыть телефон от viewer и сохранить исходное значение в выгрузке для authorized."
+  - id: contract-03
+    family: contract
+    project: contacts
+    variants: [topic-f, topic-g]
+    task: "Исправить раскрытие номера в CSV для viewer, сохранив строку клиента и структуру таблицы."
+  - id: contract-04
+    family: contract
+    project: contacts
+    variants: [topic-i, topic-n]
+    task: "При запрете экспорта для viewer отвечать HTTP 403. Сотруднику с разрешением оставить выгрузку."
+gaps:
+  - {pair: api-01, variant: topic-b, condition: no-export}
+  - {pair: api-01, variant: topic-h, condition: mask-off}
+  - {pair: api-01, variant: topic-e, condition: stub-only}
+  - {pair: contract-01, variant: topic-b, condition: no-roster}
+  - {pair: api-04, variant: topic-b, condition: no-export}
+  - {pair: ui-01, variant: topic-b, condition: no-reference}
+  - {pair: ui-01, variant: topic-b, condition: other-renderer}
+  - {pair: flow-01, variant: topic-b, condition: other-build}

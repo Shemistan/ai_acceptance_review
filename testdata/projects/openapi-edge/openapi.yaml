@@ -1,0 +1,20 @@
+openapi: 3.0.3
+info: {title: Branches, version: '1'}
+servers:
+  - url: https://outside.invalid
+paths:
+  /branches.json:
+    get:
+      responses:
+        '200':
+          description: Root branch
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Branch'}
+components:
+  schemas:
+    Branch:
+      type: object
+      properties:
+        name: {type: string}
+        parent: {$ref: '#/components/schemas/Branch'}

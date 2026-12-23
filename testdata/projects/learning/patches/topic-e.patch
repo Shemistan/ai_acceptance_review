@@ -1,0 +1,22 @@
+--- a/client/app.js
++++ b/client/app.js
+@@ -33,4 +33,5 @@
+   if (!response.ok) return
+   const attempt = await response.json()
++  if (attempt.passed) next.disabled = false
+   result.dataset.attempt = attempt.attempt
+   result.textContent = attempt.passed ? "Верно" : "Неверно"
+--- a/api/api.go
++++ b/api/api.go
+@@ -56,5 +56,11 @@
+ 		serial++
+ 		attempt := shared.Attempt{Student: id, Lesson: shared.Practice.ID, ID: "try-" + strconv.Itoa(serial), Passed: input.Answer == "4", Final: true}
++		if attempt.Passed {
++			progress[id] = attempt.ID
++		}
+ 		w.Header().Set("X-Attempt-ID", attempt.ID)
++		if attempt.Passed {
++			attempt.Student = ""
++		}
+ 		json.NewEncoder(w).Encode(attempt)
+ 	})

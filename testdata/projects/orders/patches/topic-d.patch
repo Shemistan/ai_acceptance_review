@@ -1,0 +1,23 @@
+--- a/orders.go
++++ b/orders.go
+@@ -63,6 +63,12 @@
+ 		mu.Lock()
+ 		defer mu.Unlock()
++		visible := make([]order, 0, len(rows))
++		for _, item := range rows {
++			if item.State == "active" {
++				visible = append(visible, item)
++			}
++		}
+ 		if r.URL.Path == "/orders" {
+-			json.NewEncoder(w).Encode(rows)
++			json.NewEncoder(w).Encode(visible)
+ 			return
+ 		}
+@@ -70,5 +76,5 @@
+ 		out := csv.NewWriter(w)
+ 		out.Write([]string{"id", "owner", "state"})
+-		for _, item := range rows {
++		for _, item := range visible {
+ 			out.Write([]string{item.ID, item.Owner, item.State})
+ 		}

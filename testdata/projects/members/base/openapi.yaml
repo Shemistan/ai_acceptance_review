@@ -1,0 +1,48 @@
+openapi: 3.0.3
+info: {title: members, version: '1'}
+security:
+  - session: []
+paths:
+  /identity:
+    get:
+      operationId: identity
+      responses:
+        '200':
+          description: identity
+          content:
+            application/json:
+              schema: {type: object, properties: {group: {type: string}}}
+        '401': {description: Access denied}
+  /club/M7:
+    get:
+      operationId: profile
+      responses:
+        '200':
+          description: profile
+          content:
+            text/html:
+              schema: {type: string}
+        '401': {description: Access denied}
+  /directory/M7:
+    get:
+      operationId: member
+      responses:
+        '200':
+          description: member
+          content:
+            application/json:
+              schema: {type: object, properties: {key: {type: string}, mobile: {type: string}}}
+        '401': {description: Access denied}
+  /roster:
+    get:
+      operationId: roster
+      responses:
+        '200':
+          description: roster
+          content:
+            text/csv:
+              schema: {type: string}
+        '401': {description: Access denied}
+components:
+  securitySchemes:
+    session: {type: apiKey, in: header, name: X-Group}

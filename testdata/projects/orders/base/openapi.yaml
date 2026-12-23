@@ -1,0 +1,78 @@
+openapi: 3.0.3
+info: {title: orders, version: '1'}
+security:
+  - session: []
+paths:
+  /me:
+    get:
+      operationId: identity
+      responses:
+        '200':
+          description: identity
+          content:
+            application/json:
+              schema: {type: object, properties: {id: {type: string}, role: {type: string}}}
+        '403': {description: Access denied}
+  /fixtures/orders:
+    post:
+      operationId: seed-order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [state]
+              properties:
+                state: {type: string, enum: [active, archived]}
+      responses:
+        '201':
+          description: seed-order
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Order'}
+        '403': {description: Access denied}
+    get:
+      operationId: read-fixture
+      responses:
+        '200':
+          description: read-fixture
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Order'}}
+        '403': {description: Access denied}
+    delete:
+      operationId: clear-fixture
+      responses:
+        '204':
+          description: clear-fixture
+        '403': {description: Access denied}
+  /orders:
+    get:
+      operationId: list-orders
+      parameters:
+        - {name: include_archived, in: query, required: false, schema: {type: boolean}}
+      responses:
+        '200':
+          description: list-orders
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Order'}}
+        '403': {description: Access denied}
+  /orders.csv:
+    get:
+      operationId: export-orders
+      parameters:
+        - {name: include_archived, in: query, required: false, schema: {type: boolean}}
+      responses:
+        '200':
+          description: export-orders
+          content:
+            text/csv:
+              schema: {type: string}
+        '403': {description: Access denied}
+components:
+  securitySchemes:
+    session: {type: apiKey, in: header, name: X-Role}
+  schemas:
+    Order: {type: object, properties: {id: {type: string}, owner: {type: string}, state: {type: string}}}

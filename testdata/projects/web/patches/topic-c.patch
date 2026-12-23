@@ -1,0 +1,17 @@
+--- a/public/app.js
++++ b/public/app.js
+@@ -21,5 +21,5 @@
+ panel.onsubmit = event => {
+   event.preventDefault()
+-  render(courses)
++  render(available.checked ? courses.filter(course => !course.available) : courses)
+ }
+ 
+--- a/public/style.css
++++ b/public/style.css
+@@ -6,4 +6,4 @@
+ form, li { margin: 12px 0; padding: 16px; background: white; border-radius: 12px; }
+ form { overflow: hidden; }
+-#apply { display: block; width: 400px; margin-top: 16px; }
++#apply { display: block; width: min(400px, 100%); margin-top: 16px; }
+ ul { list-style: none; padding: 0; }
