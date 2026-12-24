@@ -3,6 +3,7 @@
   "$id": "urn:taskcheck:v1:task",
   "type": "object",
   "properties": {
+    "channel": {"const": "host_command"},
     "kind":{"type":"string"},"origin":{"type":"string"},"version":{"type":"string"},
     "id": {"type": "string", "maxLength": 1048576},
     "digest": {"type": "string", "maxLength": 1048576},

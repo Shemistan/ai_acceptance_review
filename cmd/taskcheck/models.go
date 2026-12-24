@@ -68,7 +68,7 @@ func preflight(ctx context.Context, c config.Config, p providers.Provider, diffO
 			if errors.Is(err, providers.ErrUnsupported) || errors.Is(err, providers.ErrIncompatible) {
 				return 2, err
 			}
-			return 3, errors.New("unavailable: CLI or isolated login")
+			return 3, fmt.Errorf("unavailable: CLI or login: %w", err)
 		}
 		if !caps.Text || !caps.Structured || !caps.Local && (c.Privacy.Models == "local_only" || c.Privacy.Network == "offline") {
 			return 2, providers.ErrIncompatible
@@ -93,12 +93,13 @@ func (o options) live(ctx context.Context, c config.Config, repo, id string, pro
 	client := models(c, repo, proc)
 	client.transport = o.transport
 	p := c.Profiles[id]
-	if _, err := client.Probe(work, p); err != nil {
+	caps, err := client.Probe(work, p)
+	if err != nil {
 		if errors.Is(err, providers.ErrAuth) && p.Auth == "cli" {
 			if dir, derr := providers.CLIHome(p.Adapter); derr == nil {
 				login := map[string]string{"claude-code": "CLAUDE_CONFIG_DIR=%q claude auth login", "codex-cli": "CODEX_HOME=%q codex login"}[p.Adapter]
 				if login != "" {
-					return 3, fmt.Errorf("live: %w; войдите один раз в чистый профиль TaskCheck: "+login, err, dir)
+					return 3, fmt.Errorf("live: %w; для строгой изоляции можно войти в чистый профиль TaskCheck: "+login, err, dir)
 				}
 			}
 		}
@@ -109,7 +110,8 @@ func (o options) live(ctx context.Context, c config.Config, repo, id string, pro
 		return 3, err
 	}
 	version := client.Version(work, p)
-	return emit("", map[string]any{"profile_id": id, "version": version, "auth": p.Auth, "isolation": "isolated-text-v1", "evaluation": true, "simulation": false, "execution": "none"}, fmt.Sprintf("evaluation=true · %s · %s · %s · isolated-text-v1", id, version, p.Auth))
+	isolation := cmp.Or(caps.ModelIsolation, "external")
+	return emit("", map[string]any{"profile_id": id, "version": version, "auth": p.Auth, "model_isolation": isolation, "evaluation": true, "simulation": false, "execution": "none"}, fmt.Sprintf("evaluation=true · %s · %s · %s · model_isolation=%s", id, version, p.Auth, isolation))
 }
 
 func checkPrices(c config.Config) error {

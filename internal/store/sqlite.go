@@ -31,6 +31,7 @@ type DB struct {
 	now  func() time.Time
 }
 type Metadata struct {
+	HostTaskSHA256                  string `json:",omitempty"`
 	Project, ConfigPath, ReviewType string
 	Simulation, HostSummary         bool
 }

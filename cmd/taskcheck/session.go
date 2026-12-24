@@ -153,7 +153,7 @@ func startReview(ctx context.Context, o options, in io.Reader, out io.Writer, pr
 	if opt.Repo, err = canonical(opt.Repo); err != nil {
 		return 3, err
 	}
-	b := app.Binding{RoleDigest: req.RoleDigest, Git: opt, SettingsHash: settings, Required: req.Roles, Only: req.Only}
+	b := app.Binding{AutoChecks: o.autoChecks, RoleDigest: req.RoleDigest, Git: opt, SettingsHash: settings, Required: req.Roles, Only: req.Only}
 	if o.has("config") {
 		b.ConfigPath, err = filepath.Abs(o.get("config"))
 		if err != nil {
@@ -206,8 +206,11 @@ func startReview(ctx context.Context, o options, in io.Reader, out io.Writer, pr
 		b.SourceHashes = append(b.SourceHashes, d.Digest)
 		approval := ""
 		if d.Purpose == "target" {
+			if o.hostDigest != "" && d.Digest != o.hostDigest {
+				return 2, store.ErrConflict
+			}
 			d.Authority = "candidate_unapproved"
-			if c.Requirements.SourcePolicy == "owner_input" && s.terminal() && d.Digest != "" {
+			if c.Requirements.SourcePolicy == "owner_input" && (d.Channel == "host_command" || s.terminal()) && d.Digest != "" {
 				d.Authority = "owner_input"
 			} else if ref != "-" {
 				body, digest, err := s.db.Approved(ctx, opt.Repo, ref)
@@ -243,6 +246,9 @@ func startReview(ctx context.Context, o options, in io.Reader, out io.Writer, pr
 		return failure(err)
 	} else if id != "" {
 		return s.show(ctx, id, "", true)
+	}
+	if len(refs) == 1 && refs[0] == "-" && req.Sources[0].Channel == "host_command" {
+		b.HostInputRun = a.ID
 	}
 	snap, err := s.capture(ctx, &b, &req)
 	if errors.Is(err, snapshot.ErrBase) {

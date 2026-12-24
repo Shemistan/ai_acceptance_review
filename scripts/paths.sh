@@ -1,4 +1,4 @@
-# Common options for install.sh and uninstall.sh. No implicit host profiles.
+# Common options for install.sh and uninstall.sh. Only remove directories managed by this installation.
 fail() { printf '%s\n' "$*" >&2; exit 2; }
 absolute() {
     case $1 in
@@ -9,12 +9,16 @@ absolute() {
 }
 
 prefix=${HOME:?}/.local
+with_claude=yes
+with_codex=yes
 claude=
 codex=
 binary=
 purge=no
 while [ "$#" -gt 0 ]; do
     case $1 in
+        --no-claude) with_claude=no; shift; continue ;;
+        --no-codex) with_codex=no; shift; continue ;;
         --purge-data)
             [ "$action" = uninstall ] || fail "Unexpected option: $1"
             purge=yes
@@ -39,10 +43,38 @@ done
 [ -z "$claude" ] || [ "$claude" != "$codex" ] || fail "Use separate host profiles"
 cli=$prefix/bin/taskcheck
 [ ! -d "$cli" ] && [ ! -L "$cli" ] || fail "Unexpected binary path: $cli"
-for dest in "$claude" "$codex"; do
+plugins=$prefix/share/taskcheck/plugins
+market=taskcheck-local
+plugin=taskcheck@$market
+# Explicit profiles are for isolated copies. Never register them globally.
+if [ -n "$claude$codex" ]; then
+    [ "$with_claude" = yes ] || claude=
+    [ "$with_codex" = yes ] || codex=
+    with_claude=no
+    with_codex=no
+fi
+set -- "$claude" "$codex"
+for host in claude codex; do
+    case $host in
+        claude) [ "$with_claude" = yes ] || continue ;;
+        codex) [ "$with_codex" = yes ] || continue ;;
+    esac
+    dir=$plugins/$host
+    [ ! -L "$dir" ] || fail "Unexpected plugin directory: $dir"
+    set -- "$@" "$dir/taskcheck"
+done
+for dest do
     [ -n "$dest" ] || continue
     if [ -e "$dest" ] || [ -L "$dest" ]; then
         [ ! -L "$dest" ] && [ -f "$dest/.taskcheck-installed" ] ||
             fail "Unmanaged plugin: $dest"
     fi
 done
+
+if [ "$with_claude" = yes ]; then
+    manifest=$plugins/claude/.claude-plugin/marketplace.json
+    [ ! -L "${manifest%/*}" ] && [ ! -L "$manifest" ] || fail "Unexpected marketplace path: $manifest"
+    if [ -e "$manifest" ] && [ ! -f "$plugins/claude/taskcheck/.taskcheck-installed" ]; then
+        fail "Unmanaged marketplace: $manifest"
+    fi
+fi

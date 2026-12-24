@@ -305,6 +305,7 @@ func (e Engine) Review(ctx context.Context, saved Saved, s snapshot.Snapshot) (d
 		parent = e.Checks.Parent
 	}
 	r := verdict.Evaluate(verdict.Input{Parent: parent, Plan: p, Observations: measurements.observations, Evidence: measurements.evidence, Jobs: jobs, Findings: fs, BlockSeverities: e.Config.Verdict.Block, Freshness: freshness, Now: e.Now()})
+	r.ModelIsolation = domain.ModelIsolation(jobs)
 	scopeStatuses(&r)
 	r.Limitations = domain.Sorted(limitations)
 	for _, g := range r.Gaps {

@@ -25,12 +25,12 @@ var commands = map[string]string{
 	"init": "service id repo", "discover": "repo include-untracked", "doctor": "live repo", "profiles list": "",
 	"service validate": "file", "service approve": "file", "service probe": "id",
 	"requirements approve": "task design contract repo",
-	"plan":                 "dry-run explain revise patch request-id demo" + selection + sources + settings,
-	"review":               "plan request-id demo" + selection + sources + settings,
+	"plan":                 "dry-run explain revise patch request-id task-authority demo" + selection + sources + settings,
+	"review":               "plan request-id task-authority demo" + selection + sources + settings,
 	"status":               "request-id", "report": "finding", "cancel": "", "resume": "retry-unknown",
 	"recheck": "full request-id" + selection + settings,
 	"eval":    "suite live", "feedback": "decision reason assertion criterion", "stats": "by",
-	"configure": "", "config validate": "show-effective repo",
+	"configure": "preset", "config validate": "show-effective repo",
 	"memory list": "", "memory approve": "", "memory forget": "", "purge": "run",
 }
 
@@ -42,6 +42,8 @@ type options struct {
 	demoProvider providers.Provider
 	diag         io.Writer
 	parent       string
+	hostDigest   string
+	autoChecks   bool
 	command      string
 	flags        map[string][]string
 	args         []string
@@ -205,6 +207,10 @@ func (o options) validate() error {
 	want := 0
 	switch o.command {
 	case "review", "plan":
+		if has("task-authority") && (get("task-authority") != "host" || get("format") != "host-summary" ||
+			len(o.flags["task"]) != 1 || has("spec design contract criteria jira context pr bundle ci")) {
+			return errors.New("policy_denied: expected one explicit host task")
+		}
 		if !has("plan revise task spec jira design contract diff-only") {
 			return errors.New("укажите --task или --diff-only")
 		}

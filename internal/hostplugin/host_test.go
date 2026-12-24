@@ -31,8 +31,14 @@ while (( $# )); do
     esac
     shift
 done
+if [[ $command == configure ]]; then
+    echo '{"state":"configured","exit_code":0}'
+    exit
+fi
 if [[ $command != status ]]; then
+    if [[ $file == - ]]; then /bin/cat > "$HOME/input"; fi
     case $MODE in
+        setup) echo '{"state":"setup_required","presets":["claude","codex","pair","delegate"],"exit_code":2}'; exit 2 ;;
         lost) exit 1 ;;
         timeout) exit 124 ;;
         leak)
@@ -46,8 +52,8 @@ exit "$CODE"
 `
 
 type host struct {
-	home, script, summary string
-	env                   []string
+	home, script, summary, input string
+	env                          []string
 }
 
 func write(t *testing.T, path, data string, mode os.FileMode) {
@@ -112,6 +118,7 @@ func (h *host) call(t *testing.T, code int, args ...string) string {
 	t.Helper()
 	cmd := exec.CommandContext(t.Context(), "/bin/bash", append([]string{h.script}, args...)...)
 	cmd.Dir = h.home + "/project"
+	cmd.Stdin = strings.NewReader(h.input)
 	cmd.Env = append([]string{"HOME=" + h.home, "PATH=" + h.home + "/bin", "TASKCHECK_HOST_HOME=" + h.home, "SUMMARY=" + h.summary, "CODE=0"}, h.env...)
 	var out, diag bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &diag
@@ -122,35 +129,31 @@ func (h *host) call(t *testing.T, code int, args ...string) string {
 	return out.String()
 }
 
-func (h *host) prepare(t *testing.T, action string) string {
+func receipt(t *testing.T, raw string) string {
 	t.Helper()
-	var receipt struct {
-		Key string `json:"request_id"`
+	var v report.Summary
+	if err := schemas.Decode([]byte(raw), &v); err != nil || !regexp.MustCompile(`^[a-z0-9]{26}$`).MatchString(v.Request) {
+		t.Fatalf("invalid receipt: %s, %v", raw, err)
 	}
-	before := read(t, h.home+"/calls")
-	raw := h.call(t, 0, "prepare", action)
-	if err := schemas.Decode([]byte(raw), &receipt); err != nil || !regexp.MustCompile(`^[a-z0-9]{26}$`).MatchString(receipt.Key) ||
-		read(t, h.home+"/requests/"+receipt.Key) != action+"\n" || read(t, h.home+"/calls") != before {
-		t.Fatalf("receipt before CLI: %s, %v", raw, err)
-	}
-	return receipt.Key
+	return v.Request
 }
 
 func TestT63_RequestReplay(t *testing.T) {
 	eachHost(t, func(t *testing.T, h *host) {
-		key := h.prepare(t, "review")
-		args := []string{"review", key, "task.md", "origin/main", "HEAD"}
 		h.env = []string{"MODE=lost"}
-		h.call(t, 4, args...)
+		key := receipt(t, h.call(t, 0, "review", "task.md"))
 		if err := os.Remove(h.home + "/project/task.md"); err != nil {
 			t.Fatal(err)
 		}
-		out := h.call(t, 0, args...)
-		want := "review --task task.md --base origin/main --head HEAD --request-id " + key + " --format host-summary\nstatus --request-id " + key + " --format host-summary\n"
-		if got := read(t, h.home+"/calls"); got != want || !strings.Contains(out, key) {
-			t.Fatalf("calls %q, result %s", got, out)
+		if other := receipt(t, h.call(t, 0, "status")); other != key {
+			t.Fatalf("lost action %s, got %s", key, other)
 		}
-		if h.prepare(t, "review") == key {
+		want := "review --task task.md --task-authority host --head HEAD --request-id " + key + " --format host-summary\n" +
+			strings.Repeat("status --request-id "+key+" --format host-summary\n", 2)
+		if got := read(t, h.home+"/calls"); got != want {
+			t.Fatalf("calls %q", got)
+		}
+		if receipt(t, h.call(t, 0, "recheck", "R")) == key {
 			t.Fatal("new action reused key")
 		}
 	})
@@ -161,25 +164,23 @@ func TestT15_HostLaunch(t *testing.T) {
 		for _, env := range []string{"TASKCHECK_CHILD=1", "TASKCHECK_INSIDE_RUN=1", "TASKCHECK_INSIDE_RUN="} {
 			h.env = []string{env}
 			h.call(t, 2, "status", "R")
-			h.call(t, 2, "prepare", "review")
+			h.call(t, 2, "review", "task.md")
+			h.call(t, 2, "setup", "pair")
 		}
 		h.env = nil
-		key := h.prepare(t, "plan")
-		h.call(t, 2, "plan", key, "../task.md", "main", "HEAD")
-		h.call(t, 2, "plan", key, "$(touch marker)", "main", "HEAD")
+		h.call(t, 2, "plan", "../task.md", "main", "HEAD")
+		h.call(t, 2, "plan", "task.md", "$(touch marker)", "HEAD")
 		h.call(t, 2, "report", "R", "--format", "md")
-		h.call(t, 2, "configure", "--config", "task.md")
+		h.call(t, 2, "setup", "--config", "task.md")
+		h.call(t, 2, "setup", "bogus")
 		h.call(t, 2, "resume", "R")
-		h.call(t, 2, "review", key, "task.md", "main", "HEAD")
 		h.env = []string{"MODE=timeout"}
-		h.call(t, 0, "plan", key, "task.md", "main", "HEAD")
+		key := receipt(t, h.call(t, 0, "plan", "task.md", "main", "HEAD"))
 		h.env = nil
-		recheck := h.prepare(t, "recheck")
-		review := h.prepare(t, "review")
-		h.call(t, 0, "recheck", recheck, "R", "HEAD")
-		h.call(t, 0, "review", review, "--plan", "P")
+		recheck := receipt(t, h.call(t, 0, "recheck", "R"))
+		review := receipt(t, h.call(t, 0, "review", "--plan", "P"))
 		h.call(t, 0, "dry-run", "./task.md", "main", "HEAD")
-		h.call(t, 0, "configure")
+		h.call(t, 0, "setup", "pair")
 		h.call(t, 0, "report", "R")
 		h.call(t, 0, "status", "R")
 		h.call(t, 0, "status", "--request-id", key)
@@ -190,17 +191,42 @@ func TestT15_HostLaunch(t *testing.T) {
 		write(t, h.home+"/verified", "v2 summary", 0600)
 		h.call(t, 2, "status", "R")
 		want := []string{
-			"plan --explain --task task.md --base main --head HEAD --request-id " + key,
+			"plan --explain --task task.md --task-authority host --head HEAD --base main --request-id " + key,
 			"status --request-id " + key,
 			"recheck R --head HEAD --request-id " + recheck,
 			"review --plan P --request-id " + review,
-			"plan --dry-run --task ./task.md --base main --head HEAD",
-			"configure --non-interactive --config " + h.home + "/config.yaml",
+			"plan --dry-run --task ./task.md --task-authority host --head HEAD --base main",
+			"configure --preset pair --non-interactive",
 			"report R", "status R", "status --request-id " + key,
 		}
 		const suffix = " --format host-summary\n"
 		if got := read(t, h.home+"/calls"); got != strings.Join(want, suffix)+suffix {
 			t.Fatal(got)
+		}
+	})
+}
+
+func TestT15_HostSetupAndText(t *testing.T) {
+	eachHost(t, func(t *testing.T, h *host) {
+		h.env = []string{"TASKCHECK_HOST_HOME=", "MODE=setup"}
+		if err := os.MkdirAll(h.home+"/.local/bin", 0700); err != nil {
+			t.Fatal(err)
+		}
+		write(t, h.home+"/.local/bin/taskcheck", double, 0700)
+		if got := h.call(t, 2, "review", "task.md"); !strings.Contains(got, `"presets":["claude","codex","pair","delegate"]`) {
+			t.Fatal(got)
+		}
+		h.call(t, 0, "setup", "delegate")
+		h.env = []string{"TASKCHECK_HOST_HOME="}
+		h.input = "  PRIVATE_TEXT\n$(touch marker) ' $HOME  \n\n"
+		h.summary = strings.Replace(h.summary, `"state":`, `"model_isolation":"owner_profile","authority":"owner_input","channel":"host_command","task_sha256":"`+strings.Repeat("a", 64)+`","state":`, 1)
+		raw := h.call(t, 0, "review", "-")
+		if got := read(t, h.home+"/input"); got != h.input || strings.Contains(read(t, h.home+"/calls"), "PRIVATE_TEXT") || !strings.Contains(raw, "owner_profile") {
+			t.Fatal("task bytes, argv or summary mismatch")
+		}
+		files, err := os.ReadDir(h.home + "/.local/state/taskcheck/requests")
+		if err != nil || len(files) != 1 || files[0].Name() != "last" {
+			t.Fatal(files, err)
 		}
 	})
 }
@@ -225,14 +251,14 @@ func TestT44_HostPrivacy(t *testing.T) {
 		}
 		before := read(t, h.home+"/calls")
 		write(t, h.home+"/verified", "v1 deny", 0600)
-		h.call(t, 2, "prepare", "review")
+		h.call(t, 2, "review", "task.md")
 		h.call(t, 2, "report", "R")
 		if read(t, h.home+"/calls") != before {
 			t.Fatal("contact before approval")
 		}
 		write(t, h.home+"/verified", "v1 summary", 0600)
 		h.env = []string{"MODE=leak"}
-		h.call(t, 2, "review", h.prepare(t, "review"), "task.md", "main", "HEAD")
+		h.call(t, 2, "review", "task.md", "main", "HEAD")
 		if read(t, h.home+"/calls") == before {
 			t.Fatal("double did not run")
 		}
@@ -263,8 +289,8 @@ func TestT64_HostExit(t *testing.T) {
 			r.Complete = tc.code == 10
 			h.summary = encode(t, r)
 			h.env = []string{"CODE=" + strconv.Itoa(tc.code)}
-			r.Request = h.prepare(t, "review")
-			raw := h.call(t, tc.code, "review", r.Request, "task.md", "main", "HEAD")
+			raw := h.call(t, tc.code, "review", "task.md", "main", "HEAD")
+			r.Request = receipt(t, raw)
 			var got report.Summary
 			if err := schemas.Decode([]byte(raw), &got); err != nil || got != report.Host(r) {
 				t.Fatalf("changed CLI result: %s, %v", raw, err)

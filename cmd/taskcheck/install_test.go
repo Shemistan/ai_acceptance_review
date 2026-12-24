@@ -37,6 +37,18 @@ func TestT32_CleanInstall(t *testing.T) {
 		t.Setenv(key, strings.TrimSpace(string(run(t, "go", "env", key))))
 	}
 	t.Setenv("GOPROXY", "off")
+	// Never discover a host from the developer's PATH during installation.
+	tools := t.TempDir()
+	for _, tool := range []string{"go", "make", "dirname", "mkdir", "mktemp", "cp", "chmod", "mv", "rmdir", "rm", "cat"} {
+		path, err := exec.LookPath(tool)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(path, filepath.Join(tools, tool)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", tools)
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", home+"/config")
 	t.Setenv("XDG_STATE_HOME", home+"/state")
@@ -52,6 +64,14 @@ func TestT32_CleanInstall(t *testing.T) {
 	install, uninstall := src+"/scripts/install.sh", src+"/scripts/uninstall.sh"
 	cli := prefix + "/bin/taskcheck"
 	run(t, install, "--prefix", prefix)
+	plugins := prefix + "/share/taskcheck/plugins"
+	for _, host := range []string{"claude", "codex"} {
+		path := plugins + "/" + host + "/taskcheck/scripts/cli-path"
+		if string(read(t, path)) != cli+"\n" {
+			t.Fatal("incorrect CLI path", path)
+		}
+		absent(plugins + "/" + host + "/.registered")
+	}
 	absent(home + "/.claude")
 	absent(home + "/.codex")
 	if !strings.HasPrefix(string(run(t, cli, "--version")), "taskcheck 0.") {
@@ -83,7 +103,8 @@ func TestT32_CleanInstall(t *testing.T) {
 	}
 	executable(prefix+"/bin/git", `case "$*" in
   --version) echo 'git version 2.54.0' ;;
-  *--verify*) echo 1111111111111111111111111111111111111111 ;;
+  *refs/remotes/origin/HEAD*|*refs/heads/main*) exit 1 ;;
+  *--verify*|*merge-base*) echo 1111111111111111111111111111111111111111 ;;
   *--others*) printf 'main.go\000' ;;
   *--show-prefix*|*ls-files*|*ls-tree*) ;;
   *) exit 1 ;;
@@ -120,16 +141,106 @@ privacy: {allowed_profiles: [solo], models: local_only, network: offline}
 		run(t, cli, "doctor", "--live", "solo")
 	})
 	run(t, uninstall, args...)
+	run(t, uninstall, "--prefix", prefix)
+	absent(plugins)
 	for _, path := range []string{cli, claude, codex} {
 		absent(path)
 	}
 	if string(read(t, state)) != "keep" {
 		t.Fatal("state lost on uninstall")
 	}
-	run(t, install, "--binary", src+"/tmp/taskcheck")
+	hosts := base + "/fake hosts"
+	for _, name := range []string{"claude", "codex"} {
+		executable(hosts+"/"+name, `printf '%s' "${0##*/}" >> "$HOME/calls"
+for arg do printf '|%s' "$arg" >> "$HOME/calls"; done
+printf '\n' >> "$HOME/calls"`)
+	}
+	t.Setenv("PATH", hosts+":"+tools)
+	installDefault := []string{"--binary", src + "/tmp/taskcheck"}
+	run(t, install, append(installDefault, "--no-claude")...)
+	run(t, uninstall, "--no-claude")
+	if called(string(read(t, home+"/calls")), "claude") {
+		t.Fatal("claude not disabled")
+	}
+	write(t, home+"/calls", nil)
+	run(t, install, append(installDefault, "--no-codex")...)
+	run(t, uninstall, "--no-codex")
+	if called(string(read(t, home+"/calls")), "codex") {
+		t.Fatal("codex not disabled")
+	}
+	write(t, home+"/calls", nil)
+	run(t, "make", "-C", src, "install")
+	run(t, install, installDefault...)
+	plugins = home + "/.local/share/taskcheck/plugins"
+	var market struct {
+		Name    string
+		Plugins []struct{ Name, Source string }
+	}
+	if json.Unmarshal(read(t, plugins+"/claude/.claude-plugin/marketplace.json"), &market) != nil ||
+		market.Name != "taskcheck-local" || len(market.Plugins) != 1 || market.Plugins[0].Name != "taskcheck" || market.Plugins[0].Source != "./taskcheck" {
+		t.Fatal(market)
+	}
+	// Exercise the installed copy and actual Go CLI with neither taskcheck
+	// nor real hosts on PATH. Git only exposes a local master fallback.
+	for _, host := range []string{"claude", "codex"} {
+		t.Run(host, func(t *testing.T) {
+			script := plugins + "/" + host + "/taskcheck/scripts/host.sh"
+			call := func(want int, args ...string) string {
+				t.Helper()
+				cmd := exec.CommandContext(t.Context(), script, args...)
+				cmd.Dir = repo
+				cmd.Env = []string{"HOME=" + home, "PATH=" + hosts + ":" + prefix + "/bin", "XDG_CONFIG_HOME=" + home + "/first-" + host}
+				out, err := cmd.CombinedOutput()
+				if cmd.ProcessState == nil || cmd.ProcessState.ExitCode() != want || !json.Valid(out) {
+					t.Fatalf("%v: %v %s", args, err, out)
+				}
+				return string(out)
+			}
+			if got := call(2, "review", "task.md"); !strings.Contains(got, `"presets":["claude","codex","pair","delegate"]`) {
+				t.Fatal(got)
+			}
+			call(0, "setup", host)
+			if got := call(0, "dry-run", "task.md"); !strings.Contains(got, `"execution":"none"`) || !strings.Contains(got, `"channel":"host_command"`) || strings.Contains(got, "Check startup") {
+				t.Fatal(got)
+			}
+		})
+	}
+	run(t, uninstall)
+	run(t, uninstall)
+	want := []string{
+		"claude|plugin|marketplace|add|" + plugins + "/claude|--scope|user",
+		"claude|plugin|install|taskcheck@taskcheck-local|--scope|user",
+		"codex|plugin|marketplace|add|" + plugins + "/codex/taskcheck",
+		"codex|plugin|add|taskcheck@taskcheck-local",
+		"claude|plugin|marketplace|update|taskcheck-local",
+		"claude|plugin|update|taskcheck@taskcheck-local|--scope|user",
+		"codex|plugin|remove|taskcheck@taskcheck-local",
+		"codex|plugin|add|taskcheck@taskcheck-local",
+		"claude|plugin|uninstall|taskcheck@taskcheck-local|--scope|user|--keep-data",
+		"claude|plugin|marketplace|remove|taskcheck-local|--scope|user",
+		"codex|plugin|remove|taskcheck@taskcheck-local",
+		"codex|plugin|marketplace|remove|taskcheck-local",
+	}
+	if got := string(read(t, home+"/calls")); got != strings.Join(want, "\n")+"\n" {
+		t.Fatalf("unexpected host commands:\n%s", got)
+	}
+	absent(plugins)
+	read(t, state)
+	run(t, install, installDefault...)
 	run(t, home+"/.local/bin/taskcheck", "--version")
 	run(t, uninstall, "--purge-data")
 	absent(home + "/.local/bin/taskcheck")
 	absent(state)
 	read(t, home+"/config/taskcheck/config.yaml")
+}
+
+// called reports whether the fake host log has a call of the named program;
+// paths in arguments of other programs do not count.
+func called(log, name string) bool {
+	for line := range strings.Lines(log) {
+		if strings.HasPrefix(line, name+"|") || strings.TrimSpace(line) == name {
+			return true
+		}
+	}
+	return false
 }

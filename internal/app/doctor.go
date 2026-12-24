@@ -31,7 +31,7 @@ func Doctor(ctx context.Context, proc runner.Process, repo string, profiles int)
 	if err := schemas.Check(); err != nil {
 		return Diagnosis{}, err
 	}
-	d := Diagnosis{Go: runtime.Version(), Settings: fmt.Sprintf("проверены, профилей %d", profiles), Schemas: "v1 OK", Isolation: "Docker CLI недоступен", Limitations: "Без сети нельзя проверить доступность моделей, авторизацию, квоты и цены. Стенд и изоляция не проверялись."}
+	d := Diagnosis{Go: runtime.Version(), Settings: fmt.Sprintf("проверены, профилей %d", profiles), Schemas: "v1 OK", Isolation: "Docker CLI недоступен", Limitations: "Без сети нельзя проверить доступность моделей, авторизацию, квоты и цены. Стенд и изоляция не проверялись. Для строгой изоляции можно один раз войти в чистый профиль TaskCheck."}
 	for _, name := range []string{"git", "docker", "claude", "codex"} {
 		tool := Tool{Name: name, Version: "unavailable", Missing: []string{}}
 		raw, err := proc.Run(ctx, repo, name, nil, "--version")

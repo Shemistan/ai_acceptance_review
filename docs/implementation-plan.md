@@ -1,6 +1,6 @@
 # TaskCheck v3.0 · журнал поставки
 
-Срез на 2026-12-23. Статусы учитывают предыдущие проверки из [заметок](notes/) и переданные результаты Claude. Исторические записи ниже описывают состояние на момент соответствующего прогона. Текущая матрица приведена в конце.
+Срез на 2026-12-24. Статусы учитывают предыдущие проверки из [заметок](notes/) и переданные результаты Claude. Исторические записи ниже описывают состояние на момент соответствующего прогона. Текущая матрица приведена в конце.
 
 | Этап | Статус | Критерии | Команды проверки | Фактический результат | Следующий шаг |
 |---|---|---|---|---|---|
@@ -11,12 +11,12 @@
 | M2.2 | verified_live | Замороженный реестр orders, четыре проекции | `make test-backend test-discovery` | В OCI обнаружена подмена ID, неполный реестр оставляет пробел | Подключить настоящий исполнитель service probe |
 | M2.3 | blocked | Два экрана, действие, геометрия и PNG | `make test-web test-browser-live` | Коды 10/0/20 на replay. Chrome не стартовал, OCI-браузера нет | Подготовить браузер и эталоны в согласованной среде |
 | M2.4 | verified_live | Learning, один снимок, независимый API, изоляция, Auto | `make test-fullstack test-routing` | Docker подтвердил серверную часть с двумя пользователями. UI остался непроверенным | Повторить с браузером |
-| M2.5 | blocked | Обе обёртки, доставка, изоляция, смена оркестратора | `make test-plugins test-host-contracts test-live test-live-review` | Контракты и двойники прошли. Сверена справка CLI, полный review собран и пропущен без допуска | Проверить фактический транспорт и оба хоста |
+| M2.5 | blocked | Обе обёртки, доставка, изоляция, смена оркестратора | `make test-plugins test-host-contracts test-live test-live-review` | Установленные обёртки, вход, каналы задачи и восстановление прошли офлайн. Живые вызовы не разрешены | Проверить фактический транспорт и оба хоста |
 | M2.6 | verified_offline | Варианты 0 и A–D | `make test-eval` | 200 основных оценок и 40 дополнительных, [метрики](evaluation.md) сверены | Замерить реальные расходы и качество после разрешения |
 | M3 | verified_offline | 16 ролей, специализации, пять режимов, квоты, resume, внешний адаптер | `go test ./...`, `go test -race ./...` | T06, T16–T20 и T86 прошли, подтверждённые вызовы не повторились | Проверить с рабочей локальной моделью |
 | M4 | blocked | Источники, несколько репозиториев, расширения исполнителей | `go test ./...`, `go test -tags sandbox -count=1 -v ./internal/checks/m4 -run Live` | T22 частично, T56 и T87 в OCI. Остальные источники на двойниках | Проверить живые источники, события и экспорт дизайна |
 | M5 | verified_offline | Повтор, память, статистика, HTML и отзывы | `go test ./...` и overlay ниже | Сверены выборочный и полный повтор, потеря доказательства после purge, CSP и обратная связь | Проверить HTML в браузере и полный жизненный цикл установленным CLI |
-| M6 | implemented | Локальные сборки, установка, обновление, схема, удаление, CI и документация | `make dist` дважды, §18.2 с фильтром ниже | Три воспроизводимые сборки. T32 прошёл на macOS arm64, матрица 88/88 | Повторить на обеих архитектурах Linux и в CI |
+| M6 | implemented | Локальные сборки, установка, обновление, схема, удаление, CI и документация | `make dist` дважды, §18.2 с фильтром ниже | Три воспроизводимые сборки. T32 включает make install, обновление и удаление на двойниках, матрица 88/88 | Повторить на обеих архитектурах Linux и в CI |
 
 ## Готовность MVP (M2)
 
@@ -32,11 +32,27 @@
 
 **Публикации не было.** Подготовлены [установка и первый запуск](../README.md), [модель доверия](trust-model.md), [диагностика](troubleshooting.md), [локальная модель](local-model.md), [CI](ci.md), [примеры](../examples/), [набор репозиториев](../testdata/m4/bundle.yaml) и [инструкция по исполнителям](new-executor.md). Схемы, роли и промпты встроены. Локальные артефакты — `dist/`. Два последовательных `make dist` дали идентичный `SHA256SUMS`. Все три файла прошли `shasum -a 256 -c SHA256SUMS` из каталога dist.
 
-По результатам Claude живые тесты M4 подтвердили PostgreSQL и производительность в T22, мутации T56 и внешний CLI T87. Повтор дубля события и сверка заявлений с журналом проверены на двойнике. Не проверены реальные Jira, PR, межсервисный стенд, поставщик аттестаций CI и модельный endpoint. Для событий требуется доверенный EventStand. Экспорт Figma не подключён, проверен локальный манифест. Интерактивный `configure` не поддерживается, доступен YAML.
+По результатам Claude живые тесты M4 подтвердили PostgreSQL и производительность в T22, мутации T56 и внешний CLI T87. Повтор дубля события и сверка заявлений с журналом проверены на двойнике. Не проверены реальные Jira, PR, межсервисный стенд, поставщик аттестаций CI и модельный endpoint. Для событий требуется доверенный EventStand. Экспорт Figma не подключён, проверен локальный манифест. Для первой настройки доступны интерактивный `configure`, пресеты и выбор в чате.
 
 Пробелы комплекта §18.1 — нет отдельного `runners/web` с зафиксированным стеком JS/TS, готовых пар утверждённых PNG и отдельного манифеста дизайна. Кадры и манифест в тестах создаются синтетически. Проверки Auto и неизвестного стека есть в коде, отдельные файлы эталонных решений и отчёта о пропусках не поставляются. Зонд контекста в [testdata/providers](../testdata/providers/) использует локальный процесс. Проверки реального облачного транспорта нет.
 
 Для полной приёмки нужны оставшиеся проверки M2, полная серия без исключений и запуск на целевых ОС. GitHub Actions не запускался. Матрица CI охватывает Ubuntu amd64 и macOS arm64. Для Linux arm64 нужен отдельный нативный повтор [команд CI](ci.md), включая T32. Push в origin — `blocked` по условиям задачи, запись Git и сеть исключены.
+
+## Первый запуск из хоста · 24 декабря 2026
+
+Изменение M2.5 и M6 по [D-022](decisions.md) — `verified_offline`. Рабочая среда — macOS arm64, Go 1.27.5 из локального кэша. Сеть отключена. Реальные Claude Code и Codex вызывались только со справкой `--help`.
+
+| Критерий | Проверка | Результат |
+|---|---|---|
+| Установка из пути с пробелами, стабильная копия, повтор и удаление | `go test -count=1 ./cmd/taskcheck -run TestT32_` | T32 прошёл без хостов и с двумя поддельными CLI. Обе установленные обёртки вызвали собранный TaskCheck из другого каталога, прошли первый выбор и dry-run без taskcheck в PATH |
+| Выбор модели, источник задачи, режим checks | `go test -count=1 ./cmd/taskcheck -run 'TestT(15_HostPresets|24_AutoChecks|58_HostCommand)'` | Четыре пресета, 0600, защита старого конфига, обе ветви детектора OCI, файл и stdin, неизменность хеша при recheck и сохранение approved_only в CI. Отдельно в TTY выбран claude с двойником в PATH, создан config.yaml с правами 0600 |
+| Доставка, доступ и изоляция | `make test-plugins test-host-contracts`, `go test ./internal/providers` | T15, T43, T44, T63, T64, T65 на двойниках прошли. Проверены приоритет чистого профиля, пониженная изоляция, флаг Claude по справке, защита сводки и status при потере ответа |
+| Сборка и статический анализ | `make build fmt-check`, `go vet ./...`, `go vet -tags 'sandbox browser live' ./...` | Без ошибок |
+| Офлайн-регрессия | `go test ./...`, `go test -race ./...`, `make test-contracts test-e2e test-plugins test-host-contracts test-discovery test-routing test-eval demo` | Прошли с фильтром M6. Демо в `tmp/taskcheck-install-demo/examples/reports` воспроизвело 10 → 0 → 20 |
+
+Из-за запрета операций записи Git для тестов использован `GOFLAGS="-mod=readonly -skip=$skip"` с выражением из раздела «Проверка M6» ниже. В частях discovery и routing для cmd/taskcheck после фильтра нет тестов. Полный повтор без ограничений — те же команды с `GOFLAGS=-mod=readonly`. Для демо путь к примерам перенаправлен через `CURDIR` в tmp.
+
+Следующий шаг для T15 и T43 Live — `blocked`. После разрешения проверить [валидацию и загрузку плагинов](hosts.md), реальный CLI-вход, исходящий контекст и запуск по [инструкции совместимости](cli-compatibility.md). Docker Engine и живые модели в этой проверке не использовались. Песочница отклонила переименование папки configure и создание псевдонимов PATH клиентом Codex с сообщением `Operation not permitted`. Навыки setup написаны заново, прежние файлы навыков удалены. Справка Codex прочитана без псевдонимов.
 
 ## Проверка T15/T43 Live · 23 декабря 2026
 
@@ -207,7 +223,7 @@ export GOFLAGS='-mod=readonly -skip=^(TestE2E_.*|TestT02_.*|TestLocalDiscovery|T
 | T12 | M2 | `internal/providers.TestT12_CLIResults` | verified_offline | `go test -count=1 ./... -run T12_` |
 | T13 | M2 | `cmd/taskcheck.TestT13_ProfileAdmission`<br>`internal/providers.TestT13_BillingIsolation` | verified_offline | `go test -count=1 ./... -run T13_` |
 | T14 | M2 | `internal/app.TestT14_Adjudication` | verified_offline | `go test -count=1 ./... -run T14_` |
-| T15 | M2 | `cmd/taskcheck.TestT15_RecursiveLaunch`<br>`cmd/taskcheck.TestT15_T43_LiveReview`<br>`internal/hostplugin.TestT15_HostLaunch`<br>`internal/hostplugin.TestT15_PluginMetadata`<br>`internal/hostplugin.TestT15_Plugins` | blocked | `go test -count=1 ./... -run T15_`<br>`TASKCHECK_LIVE=1 TASKCHECK_PROFILE=solo make test-live`<br>`TASKCHECK_LIVE=1 make test-live-review` |
+| T15 | M2 | `cmd/taskcheck.TestT15_HostPresets`<br>`cmd/taskcheck.TestT15_RecursiveLaunch`<br>`cmd/taskcheck.TestT15_T43_LiveReview`<br>`internal/hostplugin.TestT15_HostLaunch`<br>`internal/hostplugin.TestT15_HostSetupAndText`<br>`internal/hostplugin.TestT15_PluginMetadata`<br>`internal/hostplugin.TestT15_Plugins` | blocked | `go test -count=1 ./... -run T15_`<br>`TASKCHECK_LIVE=1 TASKCHECK_PROFILE=solo make test-live`<br>`TASKCHECK_LIVE=1 make test-live-review` |
 | T16 | M3 | `cmd/taskcheck.TestT16_ManualBeforePlanning`<br>`internal/routing.TestT16_ProfileModes` | verified_offline | `go test -count=1 ./... -run T16_` |
 | T17 | M3 | `cmd/taskcheck.TestT17_UnknownBeforeProbe`<br>`internal/store.TestT17_CostReservation` | verified_offline | `go test -count=1 ./... -run T17_` |
 | T18 | M3 | `cmd/taskcheck.TestT18_ResumePlanning`<br>`cmd/taskcheck.TestT18_ResumeUnknown`<br>`cmd/taskcheck.TestT18_SharedBudget`<br>`internal/runner.TestT18_ProcessGroup` | verified_offline | `go test -count=1 ./... -run T18_` |
@@ -216,7 +232,7 @@ export GOFLAGS='-mod=readonly -skip=^(TestE2E_.*|TestT02_.*|TestLocalDiscovery|T
 | T21 | M2 | `cmd/taskcheck.TestT21_ReplayExamples`<br>`cmd/taskcheck.TestT21_T34_T35_T37_T50_T67_T78_ReplayContacts`<br>`cmd/taskcheck.TestT21_T34_T35_T37_T50_T67_T78_SandboxBackendContacts`<br>`internal/checks.TestT21_SeparateAuthorizedSession`<br>`internal/checks.TestT21_T45_T57_T69_T73_T74_Live`<br>`internal/checks.TestT21_T51_FreshTestProcess`<br>`internal/checks.TestT21_TrustedProbeBuild`<br>`internal/demo.TestT21_T34_T36_T41_T42_T50_T55_T59_T67_Contacts` | verified_live | `go test -count=1 ./... -run T21_`<br>`make test-backend` |
 | T22 | M4 | `internal/checks/m4.TestT22_EventRecovery`<br>`internal/checks/m4.TestT22_LivePerformance`<br>`internal/checks/m4.TestT22_LivePostgreSQL`<br>`internal/checks/m4.TestT22_LostTrace`<br>`internal/checks/m4.TestT22_Performance`<br>`internal/checks/m4.TestT22_PostgreSQL`<br>`internal/checks/m4.TestT22_Reconcile`<br>`internal/checks/m4.TestT22_T87_PinnedImage` | verified_live | `go test -count=1 ./... -run T22_`<br>`go test -count=1 -v -tags sandbox ./internal/checks/m4 -run Live` |
 | T23 | M2 | `cmd/taskcheck.TestT23_DesignManifest`<br>`internal/browser.TestT23_AmbiguousLocators`<br>`internal/browser.TestT23_HostBrowserOptIn`<br>`internal/checks.TestT23_NoBrowser`<br>`internal/imgcmp.TestT23_MissingReference` | verified_offline | `go test -count=1 ./... -run T23_` |
-| T24 | M2 | `internal/gobuild.TestT24_BuildLinuxBinaries`<br>`internal/gobuild.TestT24_PrivateBuild`<br>`internal/gobuild.TestT24_RejectHostInputs`<br>`internal/gobuild.TestT24_RejectUnsafeInputs`<br>`internal/sandbox.TestT24_HardenedSpec`<br>`internal/sandbox.TestT24_InterruptedStart`<br>`internal/sandbox.TestT24_StopAndReap`<br>`internal/sandbox/dockerapi.TestT24_DockerProtocol`<br>`internal/sandbox/dockerapi.TestT24_ReapOnlyOwnedResources`<br>`internal/sandbox/dockerapi.TestT24_RejectForeignNetwork`<br>`internal/sandbox/dockerapi.TestT24_T51_LiveScratch`<br>`internal/sandbox/dockerapi.TestT24_Version` | verified_live | `go test -count=1 ./... -run T24_`<br>`make test-oci-live` |
+| T24 | M2 | `cmd/taskcheck.TestT24_AutoChecks`<br>`internal/gobuild.TestT24_BuildLinuxBinaries`<br>`internal/gobuild.TestT24_PrivateBuild`<br>`internal/gobuild.TestT24_RejectHostInputs`<br>`internal/gobuild.TestT24_RejectUnsafeInputs`<br>`internal/sandbox.TestT24_HardenedSpec`<br>`internal/sandbox.TestT24_InterruptedStart`<br>`internal/sandbox.TestT24_StopAndReap`<br>`internal/sandbox/dockerapi.TestT24_DockerProtocol`<br>`internal/sandbox/dockerapi.TestT24_ReapOnlyOwnedResources`<br>`internal/sandbox/dockerapi.TestT24_RejectForeignNetwork`<br>`internal/sandbox/dockerapi.TestT24_T51_LiveScratch`<br>`internal/sandbox/dockerapi.TestT24_Version` | verified_live | `go test -count=1 ./... -run T24_`<br>`make test-oci-live` |
 | T25 | M4 | `cmd/taskcheck.TestT25_SourceConflicts`<br>`cmd/taskcheck.TestT25_SourceFailure`<br>`internal/snapshot.TestT25_BundlePRChanged`<br>`internal/source/jira.TestT25_JiraBinding`<br>`internal/source/pr.TestT25_PinPR` | verified_offline | `go test -count=1 ./... -run T25_` |
 | T26 | M5 | `cmd/taskcheck.TestT26_M5Review`<br>`internal/recheck.TestT26_ReplacedTicket`<br>`internal/recheck.TestT26_ReuseIntegrity`<br>`internal/recheck.TestT26_SelectiveMatchesFull`<br>`internal/recheck.TestT26_TransitiveContract` | verified_offline | `go test -count=1 ./... -run T26_`<br>`go test -overlay=testdata/m5/overlay.json ./cmd/taskcheck -run T26_M5` |
 | T27 | M5 | `internal/recheck.TestT27_FindingLifecycle` | verified_offline | `go test -count=1 ./... -run T27_` |
@@ -235,8 +251,8 @@ export GOFLAGS='-mod=readonly -skip=^(TestE2E_.*|TestT02_.*|TestLocalDiscovery|T
 | T40 | M5 | `internal/recheck.TestT40_NewRoute` | verified_offline | `go test -count=1 ./... -run T40_` |
 | T41 | M2 | `internal/checks.TestT36_T41_KnownDefect`<br>`internal/checks.TestT41_StubCannotInheritControl`<br>`internal/demo.TestT21_T34_T36_T41_T42_T50_T55_T59_T67_Contacts`<br>`internal/demo.TestT36_T41_TestChanges` | verified_offline | `go test -count=1 ./... -run T41_` |
 | T42 | M2 | `cmd/taskcheck.TestT42_ReplayRepeatedRead`<br>`internal/checks.TestT42_T50_RepeatedIndependentSurfaces`<br>`internal/demo.TestT21_T34_T36_T41_T42_T50_T55_T59_T67_Contacts` | verified_offline | `go test -count=1 ./... -run T42_` |
-| T43 | M2 | `cmd/taskcheck.TestT15_T43_LiveReview`<br>`internal/providers.TestT43_CodexContext` | blocked | `go test -count=1 ./... -run T43_`<br>`TASKCHECK_LIVE=1 TASKCHECK_PROFILE=solo make test-live`<br>`TASKCHECK_LIVE=1 TASKCHECK_LIVE_ADAPTER=codex-cli make test-live-review` |
-| T44 | M2 | `cmd/taskcheck.TestT44_HostPrivacy`<br>`internal/hostplugin.TestT44_HostPrivacy` | verified_offline | `go test -count=1 ./... -run T44_` |
+| T43 | M2 | `cmd/taskcheck.TestT15_T43_LiveReview`<br>`internal/providers.TestT43_CodexContext`<br>`internal/providers.TestT43_OwnerProfile` | blocked | `go test -count=1 ./... -run T43_`<br>`TASKCHECK_LIVE=1 TASKCHECK_PROFILE=solo make test-live`<br>`TASKCHECK_LIVE=1 TASKCHECK_LIVE_ADAPTER=codex-cli make test-live-review` |
+| T44 | M2 | `cmd/taskcheck.TestT44_HostPrivacy`<br>`cmd/taskcheck.TestT44_HostReason`<br>`internal/hostplugin.TestT44_HostPrivacy` | verified_offline | `go test -count=1 ./... -run T44_` |
 | T45 | M2 | `cmd/taskcheck.TestT45_ReplayMembers`<br>`cmd/taskcheck.TestT45_SandboxBackendMembers`<br>`internal/checks.TestT21_T45_T57_T69_T73_T74_Live`<br>`internal/checks.TestT45_AlternateDirectory`<br>`internal/demo.TestT45_Members` | verified_live | `go test -count=1 ./... -run T45_`<br>`make test-backend` |
 | T46 | M4 | `cmd/taskcheck.TestT46_TrialRevision`<br>`internal/source/ci.TestT46_Formats`<br>`internal/source/ci.TestT46_Provenance`<br>`internal/source/ci.TestT46_TrialMerge` | verified_offline | `go test -count=1 ./... -run T46_` |
 | T47 | M1 | `cmd/taskcheck.TestE2E_T47_PlanRevision` | verified_offline | `go test -count=1 ./... -run T47_` |
@@ -250,7 +266,7 @@ export GOFLAGS='-mod=readonly -skip=^(TestE2E_.*|TestT02_.*|TestLocalDiscovery|T
 | T55 | M2 | `internal/checks.TestT55_FlagProof`<br>`internal/demo.TestT21_T34_T36_T41_T42_T50_T55_T59_T67_Contacts` | verified_offline | `go test -count=1 ./... -run T55_` |
 | T56 | M4 | `internal/checks/m4.TestT56_LiveMutation`<br>`internal/checks/m4.TestT56_Mutations` | verified_live | `go test -count=1 ./... -run T56_`<br>`go test -count=1 -v -tags sandbox ./internal/checks/m4 -run Live` |
 | T57 | M2 | `cmd/taskcheck.TestT57_T69_T78_ReplayOrders`<br>`cmd/taskcheck.TestT57_T69_T78_SandboxBackendOrders`<br>`internal/checks.TestT21_T45_T57_T69_T73_T74_Live`<br>`internal/checks.TestT57_T69_SetNotCount`<br>`internal/demo.TestT57_T69_Orders` | verified_live | `go test -count=1 ./... -run T57_`<br>`make test-backend` |
-| T58 | M1 | `cmd/taskcheck.TestE2E_T58_RequirementsAuthority`<br>`internal/verdict.TestT58_UntrustedCannotPass` | verified_offline | `go test -count=1 ./... -run T58_` |
+| T58 | M1 | `cmd/taskcheck.TestE2E_T58_RequirementsAuthority`<br>`cmd/taskcheck.TestT58_HostCommand`<br>`internal/verdict.TestT58_UntrustedCannotPass` | verified_offline | `go test -count=1 ./... -run T58_` |
 | T59 | M2 | `internal/checks.TestT34_T59_CSVScopeAndPrivacy`<br>`internal/demo.TestT21_T34_T36_T41_T42_T50_T55_T59_T67_Contacts` | verified_offline | `go test -count=1 ./... -run T59_` |
 | T60 | M2 | `internal/checks.TestT60_BadComparator` | verified_offline | `go test -count=1 ./... -run T60_` |
 | T61 | M2 | `internal/app.TestT61_ActiveImport`<br>`internal/app.TestT61_StaticProof` | verified_offline | `go test -count=1 ./... -run T61_` |

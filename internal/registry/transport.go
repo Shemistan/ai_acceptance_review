@@ -69,6 +69,10 @@ type WebAction struct {
 }
 
 func Settings(c config.Config) string {
+	// Auto can only execute approved recipes in the same sandbox.
+	if c.Checks.Mode == "auto" {
+		c.Checks.Mode = "sandbox"
+	}
 	return domain.Digest([]any{c.Checks, c.Privacy.Exclude, c.PolicyID})
 }
 

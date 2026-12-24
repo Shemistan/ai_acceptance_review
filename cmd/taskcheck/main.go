@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -19,6 +20,8 @@ import (
 	"github.com/Shemistan/taskcheck/internal/discovery"
 	"github.com/Shemistan/taskcheck/internal/domain"
 	"github.com/Shemistan/taskcheck/internal/policy"
+	"github.com/Shemistan/taskcheck/internal/providers"
+	"github.com/Shemistan/taskcheck/internal/report"
 	"github.com/Shemistan/taskcheck/internal/runner"
 	"github.com/Shemistan/taskcheck/internal/snapshot"
 	"github.com/Shemistan/taskcheck/internal/source"
@@ -56,8 +59,8 @@ func run(ctx context.Context, args []string, in io.Reader, out, diag io.Writer, 
 	}
 	if err != nil {
 		if o.get("format") == "host-summary" {
+			fmt.Fprintf(out, "{\"reason\":%q,\"exit_code\":%d}\n", hostReason(err), code)
 			err = errors.New("TaskCheck: ошибка операции")
-			fmt.Fprintf(out, "{\"exit_code\":%d}\n", code)
 		}
 		if policy.Sensitive(err.Error()) {
 			err = errors.New("policy_denied")
@@ -75,15 +78,23 @@ func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc r
 	if ctx.Err() != nil {
 		return 130, ctx.Err()
 	}
-	if os.Getenv("TASKCHECK_CHILD") == "1" && (o.command == "resume" || o.command == "review" || o.command == "plan" || o.command == "requirements approve" || o.command == "recheck" || o.has("live")) {
+	if (os.Getenv("TASKCHECK_CHILD") != "" || os.Getenv("TASKCHECK_INSIDE_RUN") != "") && (o.command == "configure" || o.command == "resume" || o.command == "review" || o.command == "plan" || o.command == "requirements approve" || o.command == "recheck" || o.has("live")) {
 		return 2, errors.New("policy_denied: nested command")
 	}
 	host := get("format") == "host-summary"
-	if host && (has("config out") || !slices.Contains([]string{"review", "status", "report", "cancel", "plan", "recheck"}, o.command) || o.command == "plan" && !has("explain revise")) {
+	if o.command == "configure" {
+		return configure(ctx, o, in, out)
+	}
+	if host && (has("config out") || !slices.Contains([]string{"review", "status", "report", "cancel", "plan", "recheck"}, o.command)) {
 		return 2, errors.New("policy_denied")
 	}
 	if policy.Sensitive(get("request-id")) {
 		return 2, errors.New("policy_denied")
+	}
+	if host && (o.command == "review" || o.command == "plan") && config.Dir() != "" {
+		if _, err := os.Lstat(filepath.Join(config.Dir(), "config.yaml")); errors.Is(err, os.ErrNotExist) {
+			return setupRequired(out, cmp.Or(get("repo"), "."))
+		}
 	}
 	if o.command == "eval" {
 		return evalCommand(ctx, o, out, proc)
@@ -265,11 +276,19 @@ func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc r
 		if opt.Base == "" {
 			opt.Base = c.Git.Base
 		}
+		if host && opt.Base == "" {
+			opt.Base = snapshot.DefaultBase(ctx, proc, repo)
+		}
 		if opt.Base == "" {
 			return 2, snapshot.ErrBase
 		}
 	}
 	req := app.Request{Config: c, Policy: pol, Sources: []source.Document{}, DiffOnly: has("diff-only"), Jira: has("jira")}
+	if working && c.Checks.Mode == "auto" {
+		o.autoChecks = true
+		resolveChecks(ctx, &req, o.execution)
+		c = req.Config
+	}
 	if has("roles") {
 		req.Roles = strings.Split(get("roles"), ",")
 	}
@@ -304,6 +323,9 @@ func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc r
 			}
 			if err != nil {
 				return 3, err
+			}
+			if kind == "task" && get("task-authority") == "host" && c.Requirements.SourcePolicy == "owner_input" && doc.Digest != "" {
+				doc.Authority, doc.Channel = "owner_input", "host_command"
 			}
 			if kind == "design" || kind == "contract" {
 				doc.Kind, doc.Version, doc.Origin = kind, doc.Digest, "file:"+filepath.Base(ref)
@@ -352,6 +374,15 @@ func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc r
 		return 2, err
 	}
 	preview := app.Plan(req)
+	if host {
+		v := report.Host(domain.Report{
+			Plan:      domain.Plan{ReviewType: preview.ReviewType, Sources: preview.Sources},
+			Run:       domain.Run{Request: "dry-run", State: "finished", Execution: "none"},
+			Freshness: "current",
+		})
+		v.Gaps = len(preview.Gaps)
+		return 0, json.NewEncoder(out).Encode(v)
+	}
 	return emit("plan_dry_run", preview, preview.Markdown())
 }
 
@@ -390,4 +421,23 @@ func openExport(repo, dest string, readOnly bool) (*os.File, error) {
 	}
 	defer dir.Close()
 	return dir.OpenFile(filepath.Base(dest), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+}
+
+// hostReason maps an error to a fixed code that a host may show and act on:
+// ask for a base revision, point to the CLI sign-in, and so on. The text of
+// the error itself never reaches the host summary.
+func hostReason(err error) string {
+	switch {
+	case errors.Is(err, snapshot.ErrBase):
+		return "base_required"
+	case errors.Is(err, providers.ErrAuth):
+		return "auth_required"
+	case errors.Is(err, providers.ErrUnsupported), errors.Is(err, providers.ErrIncompatible):
+		return "provider_unavailable"
+	case strings.HasPrefix(err.Error(), "policy_denied"):
+		return "policy_denied"
+	case strings.Contains(err.Error(), "approval"):
+		return "approval_required"
+	}
+	return "error"
 }

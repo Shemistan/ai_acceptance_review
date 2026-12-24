@@ -89,6 +89,18 @@ func (g git) resolve(ctx context.Context, ref string) (string, error) {
 	return sha, nil
 }
 
+// DefaultBase selects the tracking ref. Capture compares its unique merge
+// base with HEAD and keeps both revisions for freshness checks.
+func DefaultBase(ctx context.Context, proc runner.Process, repo string) string {
+	g := git{proc, Options{Repo: repo}}
+	for _, ref := range []string{"refs/remotes/origin/HEAD", "refs/heads/main", "refs/heads/master"} {
+		if _, err := g.resolve(ctx, ref); err == nil {
+			return ref
+		}
+	}
+	return ""
+}
+
 type tree map[string]File
 
 func validPath(name string) bool {

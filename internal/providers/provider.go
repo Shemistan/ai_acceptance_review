@@ -16,7 +16,10 @@ type Provider interface {
 	Probe(context.Context, config.Profile) (Capabilities, error)
 	Run(context.Context, Invocation) (Completion, error)
 }
-type Capabilities struct{ Text, Structured, Local bool }
+type Capabilities struct {
+	Text, Structured, Local bool
+	ModelIsolation          string
+}
 type Invocation struct {
 	Job          string          `json:"job_id"`
 	Purpose      string          `json:"purpose"`
@@ -55,7 +58,7 @@ func NewFake(raw []byte) (*Fake, error) {
 	return f, nil
 }
 func (*Fake) Probe(_ context.Context, p config.Profile) (Capabilities, error) {
-	return Capabilities{slices.Contains(p.Capabilities, "text"), slices.Contains(p.Capabilities, "structured"), true}, nil
+	return Capabilities{Text: slices.Contains(p.Capabilities, "text"), Structured: slices.Contains(p.Capabilities, "structured"), Local: true}, nil
 }
 func (f *Fake) Run(ctx context.Context, req Invocation) (Completion, error) {
 	if err := ctx.Err(); err != nil {

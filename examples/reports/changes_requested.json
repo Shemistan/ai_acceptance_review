@@ -236,7 +236,7 @@
   "parent_plan_id": null,
   "revision": 1,
   "budget_id": "B-demo-000002",
-  "input_digest": "cc844e8995bfbcfa6d7d574e25076ceb78617779d023c710a91e197a97d874e5",
+  "input_digest": "72c01eaa2e83ef0451c7a6133fdb5c2a9a6a12cc2faa77ab943d634a96dd01b1",
   "mode": "auto",
   "review_type": "acceptance",
   "simulation": true,

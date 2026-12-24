@@ -106,10 +106,8 @@ func checkSkill(t *testing.T, dir, action string, claude bool) {
 		t.Fatal(err)
 	}
 	desc, _ := fields["description"].(string)
-	want := map[string]any{"name": action, "description": desc}
-	if claude {
-		want["disable-model-invocation"] = true
-	} else {
+	want := map[string]any{"name": action, "description": desc, "disable-model-invocation": true}
+	if !claude {
 		agents, err := metadata(read(t, dir+"/agents/openai.yaml"))
 		if err != nil || !reflect.DeepEqual(agents, map[string]any{"policy": map[string]any{"allow_implicit_invocation": false}}) {
 			t.Fatalf("%s: %v %v", dir, agents, err)
@@ -118,9 +116,20 @@ func checkSkill(t *testing.T, dir, action string, claude bool) {
 	if strings.TrimSpace(desc) == "" || !reflect.DeepEqual(fields, want) {
 		t.Fatal(dir, fields)
 	}
-	required := []string{"scripts/host.sh", "TASKCHECK_INSIDE_RUN", "local_only", "taskcheck " + action + " ", "--format host-summary"}
-	if action == "plan" || action == "review" || action == "recheck" {
-		required = append(required, "prepare "+action, "taskcheck status --request-id KEY --format host-summary")
+	required := []string{"scripts/host.sh", "TASKCHECK_INSIDE_RUN", "TASKCHECK_CHILD", "local_only", "host-summary", "Не меняй вердикт"}
+	if action == "plan" || action == "review" || action == "taskcheck" {
+		required = append(required, "setup_required", "setup PRESET", "stdin", "pair", "delegate", "BASE", "HEAD")
+		if claude {
+			required = append(required, "AskUserQuestion")
+		} else {
+			required = append(required, "в чате")
+		}
+	}
+	if action == "plan" || action == "review" || action == "taskcheck" || action == "recheck" {
+		required = append(required, "status --request-id KEY")
+	}
+	if strings.Contains(body, "prepare ") || strings.Contains(body, "Не проси текст задачи") {
+		t.Fatal(dir, "outdated manual workflow")
 	}
 	for _, s := range required {
 		if !strings.Contains(body, s) {
@@ -131,7 +140,7 @@ func checkSkill(t *testing.T, dir, action string, claude bool) {
 
 func TestT15_Plugins(t *testing.T) {
 	// Only this subset of §3.1 is exposed to the host.
-	actions := []string{"review", "plan", "status", "report", "configure", "recheck"}
+	actions := []string{"review", "plan", "status", "report", "setup", "recheck"}
 	command := regexp.MustCompile("\x60taskcheck ([^\x60\\s]+)")
 	personal := regexp.MustCompile(`(?i)(/users/|/home/|[a-z]:[\\/]users[\\/]|~/|github_pat_|AKIA[0-9A-Z]{16})`)
 	const base = "../../plugins/"
@@ -139,6 +148,9 @@ func TestT15_Plugins(t *testing.T) {
 		t.Run(host, func(t *testing.T) {
 			root := base + host + "/taskcheck"
 			checkManifest(t, root, host == "claude")
+			if host == "codex" {
+				checkSkill(t, root+"/skills/taskcheck", "taskcheck", false)
+			}
 			for _, a := range actions {
 				checkSkill(t, root+"/skills/"+a, a, host == "claude")
 			}

@@ -51,6 +51,8 @@ type Engine struct {
 	Freshness           func() string
 }
 type Binding struct {
+	AutoChecks                                    bool   `json:",omitempty"`
+	HostInputRun                                  string `json:",omitempty"`
 	DesignRoot                                    string
 	References                                    map[string]imgcmp.Reference
 	JiraKey, JiraDigest, BundleFile, CriteriaFile string
@@ -121,12 +123,17 @@ func (e Engine) dispatch(ctx context.Context, c *call) (string, error) {
 	if j.Status != "queued" {
 		return j.Error, nil
 	}
-	if !e.Config.Profiles[j.Profile].Allows(j.Purpose, len(packet)) || !routing.Compatible(ctx, e.Config, e.Provider, j.Profile) {
+	if !e.Config.Profiles[j.Profile].Allows(j.Purpose, len(packet)) {
+		return "incompatible", nil
+	}
+	caps, ok := routing.Probe(ctx, e.Config, e.Provider, j.Profile)
+	if !ok {
 		return "incompatible", nil
 	}
 	if ctx.Err() != nil {
 		return "cancelled", nil
 	}
+	j.ModelIsolation = caps.ModelIsolation
 	j.Status = "running"
 	j.Usage = 1
 	if err = e.Ledger.Job(context.WithoutCancel(ctx), e.Run, e.Budget, *j); err != nil {

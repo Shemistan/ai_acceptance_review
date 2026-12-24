@@ -14,6 +14,21 @@ import (
 	"github.com/Shemistan/taskcheck/internal/store"
 )
 
+func resolveChecks(ctx context.Context, req *app.Request, execution app.Execution) {
+	open := execution.Open
+	if open == nil {
+		open = app.OpenOCI
+	}
+	c := &req.Config.Checks
+	box, err := open(ctx, c.Engine.Socket)
+	if err != nil || box.Engine == nil {
+		c.Mode = "off"
+		req.Gaps = append(req.Gaps, domain.Missing("checks", "auto", "isolation_unavailable", "Docker Engine недоступен. Выполнен только статический разбор.", "Проверить доступность Docker Engine"))
+		return
+	}
+	c.Mode = "sandbox"
+}
+
 func catalogs(ctx context.Context, b app.Binding, c config.Config) planner.Catalogs {
 	if c.Checks.Mode != "sandbox" {
 		return nil

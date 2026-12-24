@@ -32,13 +32,29 @@ func (s *session) recheck(ctx context.Context) (int, error) {
 	if s.get("format") == "host-summary" && (!hostAllowed(ctx, saved) || b.ConfigPath != "") {
 		return 2, errors.New("policy_denied")
 	}
-	if b.BundleFile != "" || b.PR != 0 || b.JiraKey != "" || b.CriteriaFile != "" || len(b.CI) > 0 || slices.Contains(b.Refs, "-") || s.has("config repo bundle pr") ||
+	if b.BundleFile != "" || b.PR != 0 || b.JiraKey != "" || b.CriteriaFile != "" || len(b.CI) > 0 || s.has("config repo bundle pr") ||
 		!s.only("request-id full format out non-interactive head base scope include-untracked checks") {
 		return 2, errors.New("unsupported: recheck requires a local plan and file inputs")
 	}
 	o := s.options
 	o.command = "review"
 	o.parent = parent.ID
+	hostTask := len(b.Refs) == 1 && len(saved.Plan.Sources) == 1 && saved.Plan.Sources[0].Channel == "host_command" && s.get("format") == "host-summary"
+	if hostTask {
+		o.hostDigest = saved.Plan.Sources[0].Digest
+		o.flags["task-authority"] = []string{"host"}
+	}
+	if slices.Contains(b.Refs, "-") {
+		if !hostTask || b.HostInputRun == "" {
+			return 2, errors.New("unsupported: missing confirmed host input")
+		}
+		raw, err := s.db.Checkpoint(ctx, b.HostInputRun, "inputs")
+		var v pending
+		if err != nil || json.Unmarshal(raw, &v) != nil || len(v.Text) != 1 {
+			return 2, store.ErrConflict
+		}
+		s.in = strings.NewReader(v.Text[0])
+	}
 	delete(o.flags, "full")
 	set := func(k, v string) {
 		if v != "" {
@@ -79,7 +95,7 @@ func (s *session) recheck(ctx context.Context) (int, error) {
 	set("orchestrator", saved.Config.Orchestration.Orchestrator)
 	set("reviewers", strings.Join(saved.Config.Orchestration.Reviewers, ","))
 	set("mode", saved.Config.Orchestration.Mode)
-	if !o.has("checks") {
+	if !o.has("checks") && !b.AutoChecks {
 		set("checks", saved.Config.Checks.Mode)
 	}
 	set("timeout", saved.Config.Limits.RunTimeout)

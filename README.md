@@ -2,18 +2,30 @@
 
 Go CLI сопоставляет задачу с изменениями в Git, планирует проверки и сохраняет доказательства. Вердикт рассчитывает ядро. Если обязательную проверку провести нельзя, отчёт показывает пробел.
 
-## Первый запуск без модели
+## Быстрый старт
 
-Нужны Go 1.27.5, Git, Make, POSIX sh и подготовленный кэш модулей. В корне поставки выполните
+Понадобятся Go 1.27.5, Git, Make, Bash и штатный вход хотя бы в один CLI — Claude Code или Codex. Для сборки без сети нужен подготовленный кэш модулей. Из корня поставки выполните одну команду.
 
 ```sh
-export GOFLAGS=-mod=readonly GOPROXY=off GOTOOLCHAIN=local
-make demo
-scripts/install.sh
-export PATH="$HOME/.local/bin:$PATH"
-taskcheck --version
-taskcheck doctor
+make install
 ```
+
+Откройте новую сессию в корне проверяемого проекта и вызовите **`/taskcheck:review task.md`** в Claude Code или **`$taskcheck review task.md`** в Codex. Можно указать дословный текст задачи. Без задачи агент попросит путь или текст. По умолчанию сравнивается HEAD с общей базой основной ветки.
+
+При первом запуске агент спросит, как проверять задачу. Он предложит доступные варианты — только Claude, только Codex, оба параллельно или делегирование ревью Codex при планировании и аудите в Claude. Выбор сохраняется в пользовательском `config.yaml`. Выбранные CLI могут получить требования, метаданные и фрагменты кода. Проверка расходует подписку. Хост получает сводку.
+
+**Изоляция модели.** В host-summary и Markdown поле `model_isolation=owner_profile` означает пониженную изоляцию. В запрос могут попасть глобальные инструкции. Для строгой изоляции один раз войдите в отдельный профиль нужного CLI. После этого TaskCheck автоматически предпочитает `clean_profile`.
+
+```sh
+CLAUDE_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/taskcheck/cli-home/claude-code" claude auth login
+CODEX_HOME="${XDG_CONFIG_HOME:-$HOME/.config}/taskcheck/cli-home/codex-cli" codex login
+```
+
+Динамическим проверкам нужны Docker Engine и разрешённый рецепт. Если движок недоступен, TaskCheck выполнит статический разбор и покажет пробел. Подробнее о [командах хостов](docs/hosts.md) и [проверке изоляции](docs/cli-compatibility.md).
+
+## Первый запуск без модели
+
+Для локального демо выполните `make demo`. Для команд терминала добавьте `~/.local/bin` в PATH, если он там отсутствует. Установленный плагин знает путь к бинарнику.
 
 Демо APP-312 использует записи и двойники. Сравните [утечку в CSV](examples/reports/changes_requested.md), [исправление](examples/reports/accepted.md) и [нехватку данных](examples/reports/inconclusive.md). В той же папке есть JSON. В корне проверяемого Git-проекта с локальным файлом задачи выполните
 
@@ -26,7 +38,7 @@ taskcheck plan --task ./task.md --scope worktree --dry-run
 
 ## Рабочая приёмка
 
-Скопируйте выбранный YAML вне проекта в личный каталог настроек (по умолчанию `~/.config/taskcheck/config.yaml`). Проверьте список разрешённых данных и операций. Команда `taskcheck config validate --config FILE` проверяет файл. Для облачного профиля отдельно подтвердите [совместимость CLI и изоляцию](docs/cli-compatibility.md).
+В терминале настройку можно выполнить через `taskcheck configure` или, например, `taskcheck configure --preset pair --non-interactive`. Команда создаёт личный файл настроек (по умолчанию `~/.config/taskcheck/config.yaml`, права 0600). Существующие настройки не заменяются. Для индивидуальных настроек доступны примеры YAML и `taskcheck config validate --config FILE`.
 
 - Один профиль `solo` — [Claude Code](examples/config/auto.yaml) или [Codex](examples/config/codex.yaml). Для автономного процесса есть [локальный профиль](docs/local-model.md).
 - Два профиля `lead` и `coder` — [Hybrid](examples/config/hybrid.yaml) для независимой проверки высокого риска, [Matrix](examples/config/matrix.yaml) для всех пар, [Manual](examples/config/manual.yaml) для явных назначений или [Budget](examples/config/budget.yaml) для ограниченного числа вызовов.
@@ -60,7 +72,7 @@ scripts/install.sh --prefix "$HOME/.local"
 scripts/uninstall.sh --prefix "$HOME/.local"
 ```
 
-По умолчанию профили хостов не меняются. Для установки, обновления и удаления добавляйте нужные `--claude-profile DIR` и/или `--codex-profile DIR` с отдельными каталогами. Скрипты управляют копиями в `DIR/plugins/taskcheck`. Загрузку в хост и допуск сводки выполните [отдельно](docs/hosts.md). После обновления повторите проверку версии.
+Повторите `make install` для обновления плагинов и CLI. Установщик регистрирует локальный маркетплейс `taskcheck-local` в каждом доступном хосте. Чтобы исключить хост, используйте `scripts/install.sh --no-claude` или `--no-codex`. Скрипт удаления снимает установленные плагины и их маркетплейсы. Для нестандартного префикса повторите `--prefix` при обновлении и удалении.
 
 Перед миграцией остановите запуски и сохраните приватную копию каталога состояния. `taskcheck purge --run RUN_ID` показывает состав удаления и запрашивает подтверждение в терминале. **`scripts/uninstall.sh --purge-data` удаляет всё состояние текущего пользователя** из `$XDG_STATE_HOME/taskcheck` (обычно `~/.local/state/taskcheck`), независимо от префикса. Настройки, утверждения в каталоге конфигурации и экспортированные файлы остаются.
 

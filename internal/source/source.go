@@ -16,6 +16,7 @@ import (
 )
 
 type Document struct {
+	Channel   string `json:"channel,omitempty"`
 	Kind      string `json:"kind,omitempty"`
 	Origin    string `json:"origin,omitempty"`
 	Version   string `json:"version,omitempty"`

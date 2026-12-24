@@ -59,7 +59,8 @@ type Run struct {
 	Finished  time.Time `json:"finished_at"`
 }
 type Report struct {
-	Recheck map[string]string `json:"recheck,omitempty"`
+	ModelIsolation string            `json:"model_isolation,omitempty"`
+	Recheck        map[string]string `json:"recheck,omitempty"`
 	Plan
 	Run
 	Verdict      string        `json:"verdict"`
@@ -77,4 +78,22 @@ type Report struct {
 	Usage        Usage         `json:"usage"`
 	Limitations  []string      `json:"limitations"`
 	Next         []string      `json:"next_actions"`
+}
+
+// ModelIsolation reports the least isolated profile used by any job.
+func ModelIsolation(jobs []Job) string {
+	var level string
+	for _, j := range jobs {
+		switch j.ModelIsolation {
+		case "owner_profile":
+			return j.ModelIsolation
+		case "clean_profile":
+			level = j.ModelIsolation
+		case "api":
+			if level == "" {
+				level = j.ModelIsolation
+			}
+		}
+	}
+	return level
 }

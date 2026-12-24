@@ -40,6 +40,10 @@ func TestT43_CodexContext(t *testing.T) {
 			c, r := client(t, "codex-cli", nil)
 			transport := &contextProbe{recording: r, bin: bin, original: original, test: test, stdin: stdin, global: global}
 			c.Executor = transport
+			caps, err := c.Probe(t.Context(), c.Config.Profiles["solo"])
+			if err != nil || caps.ModelIsolation != "clean_profile" {
+				t.Fatal(caps, err)
+			}
 			inv := request
 			inv.Purpose, inv.Role = "extract", "requirements-extractor"
 			inv.Data, _ = json.Marshal(map[string]string{"synthetic": stdin})
@@ -123,6 +127,48 @@ func TestT65_ContextProbe(t *testing.T) {
 		for _, cmd := range r.commands {
 			if len(cmd.Input) > 0 {
 				t.Fatal("sent data before admission")
+			}
+		}
+	}
+}
+
+func TestT43_OwnerProfile(t *testing.T) {
+	for _, name := range []string{"codex-cli", "claude-code"} {
+		for _, flag := range []bool{true, false} {
+			c, r := client(t, name, nil)
+			t.Setenv("XDG_CONFIG_HOME", t.TempDir()) // Fresh installation, no proof.
+			t.Setenv("HOME", t.TempDir())
+			t.Setenv("CODEX_HOME", t.TempDir())
+			t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+			t.Setenv("ANTHROPIC_API_KEY", "owner-secret")
+			r.ownerOnly, r.settingSources = true, flag
+			caps, err := c.Probe(t.Context(), c.Config.Profiles["solo"])
+			if err != nil || caps.ModelIsolation != "owner_profile" {
+				t.Fatal(caps, err)
+			}
+			if _, err := c.Run(t.Context(), request); err != nil {
+				t.Fatal(err)
+			}
+			if len(r.commands) != 5 || slices.Contains(r.commands[2].Env, "HOME="+os.Getenv("HOME")) {
+				t.Fatal("expected clean login probe first")
+			}
+			for _, cmd := range r.commands[3:] {
+				for _, key := range []string{"HOME", "CODEX_HOME", "CLAUDE_CONFIG_DIR"} {
+					if !slices.Contains(cmd.Env, key+"="+os.Getenv(key)) {
+						t.Fatal("lost owner setting", key)
+					}
+				}
+				if strings.Contains(strings.Join(cmd.Env, " "), "owner-secret") {
+					t.Fatal("inherited API key")
+				}
+			}
+			args := r.commands[4].Args
+			idx := slices.Index(args, "--setting-sources")
+			if (idx >= 0) != (name == "claude-code" && flag) || idx >= 0 && (idx+1 >= len(args) || args[idx+1] != "") {
+				t.Fatal("setting-sources detection")
+			}
+			if name == "codex-cli" && (!slices.Contains(args, "--ignore-user-config") || !slices.Contains(args, "read-only")) {
+				t.Fatal("lost Codex isolation")
 			}
 		}
 	}

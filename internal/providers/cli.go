@@ -45,8 +45,9 @@ type CLI struct {
 }
 
 type admission struct {
-	path, digest, version string
-	err                   error
+	path, digest, version, isolation string
+	settingSources                   bool
+	err                              error
 }
 
 // Proof is a versioned observation by the owner of the actual client
@@ -83,14 +84,9 @@ func binaryHash(path string) (string, error) {
 	return fmt.Sprintf("%x", h.Sum(nil)), nil
 }
 
-// command prepares a child process in a fresh working directory outside the
-// project, with an empty temporary HOME. For auth: api the client config
-// directory is that empty HOME as well. For auth: cli the owner's sign-in is
-// the authorisation (§897), but the owner's working profile would carry global
-// AGENTS.md, sessions and connectors (§921). The child therefore uses a
-// dedicated clean client profile kept by TaskCheck, which the owner signs in
-// to once with the unmodified client; no token is copied (CLIHome).
-func (c *CLI) command(path string, p config.Profile) (runner.Command, func(), error) {
+// Every probe and model call starts outside the project with an allowlisted
+// environment. Only the owner fallback needs the real HOME.
+func (c *CLI) command(path string, p config.Profile, isolation string) (runner.Command, func(), error) {
 	var zero runner.Command
 	dir, err := os.MkdirTemp("", "taskcheck-model-*")
 	if err != nil {
@@ -108,14 +104,32 @@ func (c *CLI) command(path string, p config.Profile) (runner.Command, func(), er
 	}
 	env := []string{"PATH=/usr/bin:/bin", "LC_ALL=C", "TASKCHECK_CHILD=1", "TMPDIR=" + dir,
 		"DISABLE_TELEMETRY=1", "DISABLE_AUTOUPDATER=1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1"}
-	profile := home
-	if p.Auth == "cli" {
-		if profile, err = CLIHome(p.Adapter); err != nil || !runner.Outside(c.Project, profile) {
+	if isolation == "owner_profile" {
+		home, err = os.UserHomeDir()
+		if err != nil || !runner.Outside(c.Project, home) {
 			cleanup()
-			return zero, nil, errors.Join(ErrAuth, err)
+			return zero, nil, ErrAuth
 		}
+		env = append(env, "HOME="+home)
+		for _, key := range []string{"CLAUDE_CONFIG_DIR", "CODEX_HOME"} {
+			if dir, ok := os.LookupEnv(key); ok {
+				if dir != "" && !runner.Outside(c.Project, dir) {
+					cleanup()
+					return zero, nil, ErrAuth
+				}
+				env = append(env, key+"="+dir)
+			}
+		}
+	} else {
+		profile := home
+		if isolation == "clean_profile" {
+			if profile, err = CLIHome(p.Adapter); err != nil || !runner.Outside(c.Project, profile) {
+				cleanup()
+				return zero, nil, errors.Join(ErrAuth, err)
+			}
+		}
+		env = append(env, "HOME="+home, "CODEX_HOME="+profile, "CLAUDE_CONFIG_DIR="+profile)
 	}
-	env = append(env, "HOME="+home, "CODEX_HOME="+profile, "CLAUDE_CONFIG_DIR="+profile)
 	if os.Getenv("CLAUDECODE") != "" {
 		env = append(env, "CLAUDECODE=1")
 	}
@@ -146,7 +160,11 @@ func (c *CLI) inspect(ctx context.Context, p config.Profile) (a admission) {
 	if a.digest, err = binaryHash(path); err != nil {
 		return
 	}
-	cmd, cleanup, err := c.command(path, p)
+	a.isolation = "api"
+	if p.Auth == "cli" {
+		a.isolation = "clean_profile"
+	}
+	cmd, cleanup, err := c.command(path, p, a.isolation)
 	if err != nil {
 		a.err = err
 		return
@@ -178,8 +196,12 @@ func (c *CLI) inspect(ctx context.Context, p config.Profile) (a admission) {
 	if p.Auth == "api" && p.Adapter == "claude-code" {
 		flags = append(flags, "--bare")
 	}
+	supported := func(flag string) bool {
+		return regexp.MustCompile("(^|[^a-zA-Z0-9-])" + regexp.QuoteMeta(flag) + "([^a-zA-Z0-9-]|$)").Match(out.Stdout)
+	}
+	a.settingSources = p.Adapter == "claude-code" && supported("--setting-sources")
 	for _, flag := range flags {
-		if !regexp.MustCompile("(^|[^a-zA-Z0-9-])" + regexp.QuoteMeta(flag) + "([^a-zA-Z0-9-]|$)").Match(out.Stdout) {
+		if !supported(flag) {
 			return
 		}
 	}
@@ -190,11 +212,28 @@ func (c *CLI) inspect(ctx context.Context, p config.Profile) (a admission) {
 	if p.Auth == "cli" {
 		out, err = probe(spec.Login...)
 		if err != nil || !d.LoggedIn(out) {
-			a.err = ErrAuth
-			return
+			a.isolation = "owner_profile"
+			cmd, cleanup, err = c.command(path, p, a.isolation)
+			if err != nil {
+				a.err = err
+				return
+			}
+			defer cleanup()
+			cmd.Limit = 256 << 10
+			out, err = probe(spec.Login...)
+			if err != nil || !d.LoggedIn(out) {
+				a.err = ErrAuth
+				return
+			}
 		}
 	}
 	file := filepath.Join(config.Dir(), "compatibility", a.digest+".json")
+	// Ordinary CLI sign-in does not attest the outgoing transport. Never
+	// ignore a failed or mismatched observation, or relax API admission.
+	if _, err := os.Lstat(filepath.Dir(file)); p.Auth == "cli" && errors.Is(err, os.ErrNotExist) {
+		a.err = nil
+		return
+	}
 	if !runner.Outside(c.Project, file) {
 		return
 	}
@@ -233,7 +272,7 @@ func (c *CLI) Probe(ctx context.Context, p config.Profile) (Capabilities, error)
 	if a.err != nil {
 		return Capabilities{}, a.err
 	}
-	return Capabilities{Text: true, Structured: true}, nil
+	return Capabilities{Text: true, Structured: true, ModelIsolation: a.isolation}, nil
 }
 
 func (c *CLI) Version(ctx context.Context, p config.Profile) string { return c.check(ctx, p).version }
@@ -264,7 +303,7 @@ func (c *CLI) Run(ctx context.Context, req Invocation) (Completion, error) {
 	if err != nil {
 		return Completion{}, err
 	}
-	cmd, cleanup, err := c.command(a.path, p)
+	cmd, cleanup, err := c.command(a.path, p, a.isolation)
 	if err != nil {
 		return Completion{}, err
 	}
@@ -273,6 +312,9 @@ func (c *CLI) Run(ctx context.Context, req Invocation) (Completion, error) {
 	cmd.Args, err = d.Args(p, cmd.Dir, schema)
 	if err != nil {
 		return Completion{}, err
+	}
+	if a.settingSources && a.isolation == "owner_profile" {
+		cmd.Args = append(cmd.Args, "--setting-sources", "")
 	}
 	if p.Auth == "api" {
 		key := os.Getenv(p.APIKeyEnv)

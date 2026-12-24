@@ -14,22 +14,26 @@ import (
 )
 
 type Summary struct {
-	Simulation bool   `json:"simulation"`
-	Evaluation bool   `json:"evaluation"`
-	Request    string `json:"request_id"`
-	Run        string `json:"run_id,omitempty"`
-	Plan       string `json:"plan_id,omitempty"`
-	State      string `json:"state"`
-	Type       string `json:"review_type"`
-	Execution  string `json:"execution"`
-	Verdict    string `json:"verdict"`
-	Complete   bool   `json:"complete"`
-	Stale      bool   `json:"stale"`
-	Freshness  string `json:"freshness"`
-	Findings   int    `json:"finding_count"`
-	Gaps       int    `json:"gap_count"`
-	Exit       int    `json:"exit_code"`
-	Open       string `json:"open,omitempty"`
+	Simulation     bool   `json:"simulation"`
+	Evaluation     bool   `json:"evaluation"`
+	ModelIsolation string `json:"model_isolation,omitempty"`
+	Authority      string `json:"authority,omitempty"`
+	Channel        string `json:"channel,omitempty"`
+	TaskSHA256     string `json:"task_sha256,omitempty"`
+	Request        string `json:"request_id"`
+	Run            string `json:"run_id,omitempty"`
+	Plan           string `json:"plan_id,omitempty"`
+	State          string `json:"state"`
+	Type           string `json:"review_type"`
+	Execution      string `json:"execution"`
+	Verdict        string `json:"verdict"`
+	Complete       bool   `json:"complete"`
+	Stale          bool   `json:"stale"`
+	Freshness      string `json:"freshness"`
+	Findings       int    `json:"finding_count"`
+	Gaps           int    `json:"gap_count"`
+	Exit           int    `json:"exit_code"`
+	Open           string `json:"open,omitempty"`
 }
 
 // Put the affirmative test marker before any other field, including a
@@ -47,6 +51,13 @@ func (v Summary) MarshalJSON() ([]byte, error) {
 
 func Host(r domain.Report) Summary {
 	v := Summary{Request: r.Request, Run: r.RunID, Plan: r.ID, State: r.State, Type: r.ReviewType, Simulation: r.Simulation, Evaluation: r.Evaluation, Execution: r.Execution, Verdict: r.Verdict, Complete: r.Complete, Stale: r.Stale, Freshness: r.Freshness, Findings: len(r.Findings), Gaps: len(r.Gaps), Exit: r.Exit}
+	v.ModelIsolation = cmp.Or(r.ModelIsolation, domain.ModelIsolation(r.Jobs))
+	for _, d := range r.Sources {
+		if d.Channel == "host_command" && d.Authority == "owner_input" {
+			v.Authority, v.Channel, v.TaskSHA256 = d.Authority, d.Channel, d.Digest
+			break
+		}
+	}
 	if r.RunID != "" && r.State == "finished" && r.Verdict != "" {
 		v.Open = "taskcheck report " + r.RunID
 	}
@@ -142,6 +153,12 @@ func Markdown(raw domain.Report) string {
 	if r.Simulation || r.Evaluation {
 		fmt.Fprintln(&b, "Использовать для слияния нельзя.")
 	}
+	if r.ModelIsolation != "" {
+		fmt.Fprintf(&b, "model_isolation=%s\n", safe(r.ModelIsolation))
+		if r.ModelIsolation == "owner_profile" {
+			fmt.Fprintln(&b, "Пониженная изоляция модели. Штатный профиль может добавлять глобальные инструкции.")
+		}
+	}
 	c := r.Coverage
 	ratio := "нет данных"
 	if c.PassedRatio != nil {
@@ -197,7 +214,11 @@ func Markdown(raw domain.Report) string {
 	}
 	fmt.Fprintf(&b, "\n## Задания и расходы\n\n%s — %s. Вызовов %d/%d, проверок исполнено %d. Цена неизвестна.\n", r.Started.UTC(), r.Finished.UTC(), r.Usage.Calls, r.Usage.Max, r.Usage.Checks)
 	for _, j := range r.Jobs {
-		fmt.Fprintf(&b, "- %s · %s · %s → %s · %s · %s · %d выз. %s\n", j.ID, j.Role, j.Requested, j.Profile, safe(j.Model), j.Status, j.Usage, safe(j.Error))
+		model := safe(j.Model)
+		if j.ModelIsolation != "" {
+			model += " · " + safe(j.ModelIsolation)
+		}
+		fmt.Fprintf(&b, "- %s · %s · %s → %s · %s · %s · %d выз. %s\n", j.ID, j.Role, j.Requested, j.Profile, model, j.Status, j.Usage, safe(j.Error))
 	}
 	for _, v := range r.Limitations {
 		fmt.Fprintf(&b, "- %s\n", safe(v))

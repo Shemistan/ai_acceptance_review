@@ -4,10 +4,13 @@ VERSION := 0.1.0
 BUILD_FLAGS := -trimpath -buildvcs=false -ldflags '-s -w -buildid= -X main.version=$(VERSION)'
 PLATFORMS := darwin-arm64 linux-amd64 linux-arm64
 
-.PHONY: test-live build test race vet fmt-check check $(OFFLINE) $(TAGGED) test-sandbox dist
+.PHONY: install test-live build test race vet fmt-check check $(OFFLINE) $(TAGGED) test-sandbox dist
 
 build:
 	CGO_ENABLED=0 go build $(BUILD_FLAGS) -o tmp/taskcheck ./cmd/taskcheck
+
+install:
+	./scripts/install.sh
 
 dist:
 	@mkdir -p dist
@@ -76,7 +79,7 @@ test-plugins:
 	go test -count=1 ./internal/hostplugin -run '^TestT15_Plugin'
 
 test-host-contracts:
-	go test -count=1 ./internal/hostplugin -run '^TestT(15_HostLaunch|44_|63_|64_)'
+	go test -count=1 ./internal/hostplugin -run '^TestT(15_Host|44_|63_|64_)'
 
 test-routing:
 	go test -count=1 ./internal/routing ./internal/planner ./internal/app ./cmd/taskcheck -run '^Test(T(07|76|77|84)_|ContractPlanEdits)'

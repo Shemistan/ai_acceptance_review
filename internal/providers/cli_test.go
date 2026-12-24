@@ -21,11 +21,11 @@ import (
 )
 
 type recording struct {
-	driver     providers.Driver
-	raw, final []byte
-	exit       error
-	commands   []runner.Command
-	authFail   bool
+	driver                              providers.Driver
+	raw, final                          []byte
+	exit                                error
+	commands                            []runner.Command
+	authFail, ownerOnly, settingSources bool
 }
 
 func (r *recording) Execute(_ context.Context, cmd runner.Command) (runner.Output, error) {
@@ -37,8 +37,11 @@ func (r *recording) Execute(_ context.Context, cmd runner.Command) (runner.Outpu
 		text = spec.Binary + " 1.2.3"
 	case slices.Equal(cmd.Args, spec.Help):
 		text = strings.Join(spec.Flags, " ") + " --model --bare"
+		if r.settingSources {
+			text += " --setting-sources"
+		}
 	case slices.Equal(cmd.Args, spec.Login):
-		if r.authFail {
+		if r.authFail || r.ownerOnly && !slices.Contains(cmd.Env, "HOME="+os.Getenv("HOME")) {
 			text = "Logged in using API key"
 		} else if spec.Binary == "claude" {
 			text = `{"loggedIn":true,"authMethod":"claude.ai"}`

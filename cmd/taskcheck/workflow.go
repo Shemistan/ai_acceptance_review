@@ -28,6 +28,9 @@ import (
 func (s *session) perform(ctx context.Context, a store.Action, saved app.Saved, req app.Request, provider providers.Provider, patch *planner.Patch) (code int, err error) {
 	a.Timeout, _ = time.ParseDuration(saved.Config.Limits.RunTimeout)
 	a.Meta = store.Metadata{Project: a.Project, ConfigPath: saved.Binding.ConfigPath, ReviewType: "acceptance", Simulation: saved.Binding.DemoPath != "", HostSummary: saved.Config.Privacy.HostOutput != "deny"}
+	if len(req.Sources) == 1 && req.Sources[0].Channel == "host_command" && req.Sources[0].Authority == "owner_input" {
+		a.Meta.HostTaskSHA256 = req.Sources[0].Digest
+	}
 	if req.DiffOnly {
 		a.Meta.ReviewType = "code_review"
 	}
@@ -277,7 +280,7 @@ func (s *session) perform(ctx context.Context, a store.Action, saved app.Saved, 
 }
 func (s *session) printPlan(saved app.Saved, key string) (int, error) {
 	p := saved.Plan
-	summary := report.Summary{Request: key, State: "finished", Plan: p.ID, Type: p.ReviewType, Simulation: p.Simulation, Evaluation: p.Evaluation, Execution: "none", Freshness: "current", Gaps: len(p.Gaps)}
+	summary := report.Host(domain.Report{Plan: p, Jobs: saved.PlanningJobs, Run: domain.Run{Request: key, State: "finished", Execution: "none"}, Freshness: "current"})
 	return s.write(saved.Binding.Git.Repo, "plan", p, explain(p), summary, 0)
 }
 func (s *session) show(ctx context.Context, id, key string, replay bool) (int, error) {
@@ -390,7 +393,14 @@ func (s *session) show(ctx context.Context, id, key string, replay bool) (int, e
 		v.Original = &r.Original
 		v.Exit = r.Exit
 	}
+	if r.RunID == "" {
+		r.Jobs = jobs
+		r.Sources = saved.Plan.Sources
+	}
 	summary := report.Host(r)
+	if summary.TaskSHA256 == "" && st.Meta.HostTaskSHA256 != "" {
+		summary.Authority, summary.Channel, summary.TaskSHA256 = "owner_input", "host_command", st.Meta.HostTaskSHA256
+	}
 	summary.Run, summary.Request, summary.Plan, summary.State, summary.Simulation, summary.Exit = st.ID, st.Request, st.Plan, st.State, r.Simulation, v.Exit
 	return s.write(repo, "", v, md.String(), summary, code)
 }

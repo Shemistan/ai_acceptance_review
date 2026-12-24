@@ -29,6 +29,7 @@ import (
 // The Git process projects a mutable HEAD and a tiny local tree. No commands
 // are executed by this fixture, including for the non-demo review path.
 type modelProcess struct {
+	ownerOnly        bool
 	head             string
 	paths            []string
 	answers          map[string][]json.RawMessage
@@ -65,6 +66,9 @@ func (p *modelProcess) Execute(ctx context.Context, cmd runner.Command) (runner.
 	case "--help":
 		output.Stdout = []byte(strings.Join((claudecode.Adapter{}).Spec().Flags, " ") + " --model")
 	case "auth":
+		if p.ownerOnly && !slices.Contains(cmd.Env, "HOME="+os.Getenv("HOME")) {
+			return output, errors.New("not signed in")
+		}
 		output.Stdout = []byte(`{"loggedIn":true,"authMethod":"claude.ai"}`)
 	case "-p":
 		var req providers.Invocation

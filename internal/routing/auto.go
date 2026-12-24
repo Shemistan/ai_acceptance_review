@@ -32,12 +32,17 @@ type Response struct {
 }
 
 func Compatible(ctx context.Context, c config.Config, p providers.Provider, id string) bool {
+	_, ok := Probe(ctx, c, p, id)
+	return ok
+}
+
+func Probe(ctx context.Context, c config.Config, p providers.Provider, id string) (providers.Capabilities, bool) {
 	profile, ok := c.Profiles[id]
 	if !ok || !slices.Contains(c.Privacy.AllowedProfiles, id) || !slices.Contains(profile.Capabilities, "text") || !slices.Contains(profile.Capabilities, "structured") {
-		return false
+		return providers.Capabilities{}, false
 	}
 	caps, err := p.Probe(ctx, profile)
-	return err == nil && caps.Text && caps.Structured && (caps.Local || c.Privacy.Models != "local_only" && c.Privacy.Network != "offline")
+	return caps, err == nil && caps.Text && caps.Structured && (caps.Local || c.Privacy.Models != "local_only" && c.Privacy.Network != "offline")
 }
 func Pool(ctx context.Context, c config.Config, p providers.Provider) []string {
 	var ids []string
