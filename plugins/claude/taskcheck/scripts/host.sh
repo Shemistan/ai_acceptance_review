@@ -62,7 +62,12 @@ prepare() {
 summary() {
     local raw=$1 fields item name value seen=, rest= sim= eval_flag= run= open=
     [[ $raw == '{'*'}' && $raw != *$'\n'* && $raw != *',}' && ${#raw} -le 4096 ]] || return 1
-    IFS=, read -r -a fields <<< "${raw:1:${#raw}-2}"
+    # Split without a here-string: Bash 3.2 writes one to /tmp, which a host
+    # sandbox may forbid. Commas only, no globbing.
+    local IFS=,
+    set -f
+    fields=(${raw:1:${#raw}-2})
+    set +f
     for item in "${fields[@]}"; do
         [[ $item =~ ^\"([a-z0-9_]+)\":(.+)$ ]] || return 1
         name=${BASH_REMATCH[1]}

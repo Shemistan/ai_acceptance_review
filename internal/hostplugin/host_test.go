@@ -398,6 +398,16 @@ func TestHostLoginError(t *testing.T) {
 	})
 }
 
+// Bash 3.2 keeps here-documents and here-strings in /tmp. A host sandbox may
+// forbid writing there, and every summary would then read as incompatible.
+func TestHostNoTempFiles(t *testing.T) {
+	for _, name := range []string{"claude", "codex"} {
+		if body := read(t, "../../plugins/"+name+"/taskcheck/scripts/host.sh"); strings.Contains(body, "<<") {
+			t.Fatal(name, "host.sh uses a here-document or here-string")
+		}
+	}
+}
+
 // review returns before the run ends; wait returns the summary once saved.
 func TestHostBackground(t *testing.T) {
 	eachHost(t, func(t *testing.T, h *host) {
