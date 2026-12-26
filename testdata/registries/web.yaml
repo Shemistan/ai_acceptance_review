@@ -1,0 +1,142 @@
+schema_version: 1
+version: 1
+subject_id: "main"
+service_id: "web"
+processes:
+  - unit_id: "app"
+    build: ["go", "build", "."]
+    start: ["./server", "-addr", ":8080"]
+    readiness: "/"
+    depends_on: []
+stop_order: ["app"]
+roles: {"anonymous": "session"}
+fixtures: ["narrow", "wide"]
+cleanup: "dispose"
+probe_writes: false
+transport:
+  identities: {"anonymous": {"anonymous": true}}
+  web:
+    ready: "body[data-ready=true]"
+    assets: ["/", "/app.js", "/courses.js", "/style.css"]
+    viewports: {"narrow": {"width": 390, "height": 844}, "wide": {"width": 1440, "height": 900}}
+    operations:
+      open: {"kind": "navigate"}
+      courses: {"kind": "ids", "css": "#courses", "attribute": "data-course-id", "ids": ["map", "sky"]}
+      toggle: {"kind": "click", "css": "#toggle"}
+      label: {"kind": "present", "role": "button", "name": "Применить"}
+      bounds: {"kind": "geometry", "role": "button", "name": "Применить"}
+      panel: {"kind": "screenshot", "clip": {"x": 0, "y": 0, "width": 390, "height": 340}}
+      choose: {"kind": "click", "css": "#available"}
+      apply: {"kind": "click", "css": "#apply"}
+checks:
+  - check_id: "web-ui"
+    executor: "browser"
+    image: "scratch@sha256:fd02659ff7d1e52de84cf5736746ced5b0334b479b1da71d24e4c5021b1dcfcb"
+    env: []
+    limits: {"max_steps": 64, "max_rows": 100, "timeout_seconds": 120}
+    first: ["open", "courses", "toggle", "label", "bounds", "panel", "choose", "apply"]
+    operations:
+      - operation_id: "open"
+        effect: "read"
+        surface: "browser"
+        method: "GET"
+        path: "/"
+        roles: ["anonymous"]
+        inputs: {}
+        outputs: {"result": "boolean"}
+        comparators: ["equal_v1"]
+        preconditions: []
+        probe: false
+        extract: {"result": "navigate"}
+        next: ["open", "courses", "toggle", "label", "bounds", "panel", "choose", "apply"]
+      - operation_id: "courses"
+        effect: "read"
+        surface: "browser"
+        method: "GET"
+        path: "/"
+        roles: ["anonymous"]
+        inputs: {}
+        outputs: {"result": "array<string>"}
+        comparators: ["id_set_equal_v1"]
+        preconditions: []
+        probe: false
+        extract: {"result": "ids"}
+        next: ["open", "courses", "toggle", "label", "bounds", "panel", "choose", "apply"]
+      - operation_id: "toggle"
+        effect: "read"
+        surface: "browser"
+        method: "GET"
+        path: "/"
+        roles: ["anonymous"]
+        inputs: {}
+        outputs: {"result": "boolean"}
+        comparators: ["equal_v1"]
+        preconditions: []
+        probe: false
+        extract: {"result": "click"}
+        next: ["open", "courses", "toggle", "label", "bounds", "panel", "choose", "apply"]
+      - operation_id: "label"
+        effect: "read"
+        surface: "browser"
+        method: "GET"
+        path: "/"
+        roles: ["anonymous"]
+        inputs: {}
+        outputs: {"result": "boolean"}
+        comparators: ["equal_v1"]
+        preconditions: []
+        probe: false
+        extract: {"result": "present"}
+        next: ["open", "courses", "toggle", "label", "bounds", "panel", "choose", "apply"]
+      - operation_id: "bounds"
+        effect: "read"
+        surface: "browser"
+        method: "GET"
+        path: "/"
+        roles: ["anonymous"]
+        inputs: {}
+        outputs: {"result": "boolean"}
+        comparators: ["equal_v1"]
+        preconditions: []
+        probe: false
+        extract: {"result": "geometry"}
+        next: ["open", "courses", "toggle", "label", "bounds", "panel", "choose", "apply"]
+      - operation_id: "panel"
+        effect: "read"
+        surface: "browser"
+        method: "GET"
+        path: "/"
+        roles: ["anonymous"]
+        inputs: {}
+        outputs: {"result": "boolean"}
+        comparators: ["equal_v1"]
+        preconditions: []
+        probe: false
+        extract: {"result": "screenshot"}
+        next: ["open", "courses", "toggle", "label", "bounds", "panel", "choose", "apply"]
+      - operation_id: "choose"
+        effect: "read"
+        surface: "browser"
+        method: "GET"
+        path: "/"
+        roles: ["anonymous"]
+        inputs: {}
+        outputs: {"result": "boolean"}
+        comparators: ["equal_v1"]
+        preconditions: []
+        probe: false
+        extract: {"result": "click"}
+        next: ["open", "courses", "toggle", "label", "bounds", "panel", "choose", "apply"]
+      - operation_id: "apply"
+        effect: "read"
+        surface: "browser"
+        method: "GET"
+        path: "/"
+        roles: ["anonymous"]
+        inputs: {}
+        outputs: {"result": "boolean"}
+        comparators: ["equal_v1"]
+        preconditions: []
+        probe: false
+        extract: {"result": "click"}
+        next: ["open", "courses", "toggle", "label", "bounds", "panel", "choose", "apply"]

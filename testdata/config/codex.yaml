@@ -1,0 +1,34 @@
+version: 1
+language: ru
+profiles:
+  solo:
+    adapter: codex-cli
+    model: default
+    auth: cli
+    capabilities: [text, structured]
+    max_parallel: 1
+orchestration:
+  orchestrator: solo
+  extractor: solo
+  auditor: solo
+  reviewers: [solo]
+  mode: auto
+limits:
+  parallel: 1
+  max_calls: 12
+  run_timeout: 20m
+  job_timeout: 4m
+  max_retries: 1
+  cost_policy: observe
+checks:
+  mode: sandbox
+  allowed: [go-tests, card-viewer, csv-viewer, csv-authorized]
+privacy:
+  allowed_profiles: [solo]
+  host_output: deny
+  models: allowed_profiles
+  network: allowlist
+  remote_sources: []
+  save_raw_responses: false
+memory:
+  enabled: false

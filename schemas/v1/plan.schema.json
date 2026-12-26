@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:plan",
+  "type": "object",
+  "properties": {
+    "schema_version": {"type": "integer", "const": 1},
+    "plan_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+    "parent_plan_id": {"type": ["string", "null"], "maxLength": 1048576},
+    "revision": {"type": "integer"},
+    "edit": {
+      "type": ["object", "null"],
+      "properties": {
+        "author": {"type": "string", "maxLength": 1048576},
+        "time": {"type": "string", "maxLength": 1048576},
+        "reason": {"type": "string", "maxLength": 1048576},
+        "changes": {"type": ["array", "null"], "items": {"type": "string", "maxLength": 1048576}, "maxItems": 50000}
+      },
+      "required": ["author", "time", "reason", "changes"],
+      "additionalProperties": false
+    },
+    "budget_id": {"type": "string", "maxLength": 1048576},
+    "input_digest": {"type": "string", "maxLength": 1048576},
+    "role_templates":{"type":"object","additionalProperties":{"type":"object","required":["id","version","instructions","competencies","max_context_bytes"]}},
+    "mode": {"type": "string", "maxLength": 1048576},
+    "review_type": {"type": "string", "maxLength": 1048576},
+    "simulation": {"type": "boolean"},
+    "evaluation": {"type": "boolean"},
+    "snapshot_id": {"type": "string", "maxLength": 1048576},
+    "subjects": {"type": ["array", "null"], "items": {"$ref": "urn:taskcheck:v1:snapshot"}, "maxItems": 50000},
+    "discovery": {"$ref": "urn:taskcheck:v1:discovery"},
+    "authority": {"type": ["array", "null"], "items": {"$ref": "urn:taskcheck:v1:task"}, "maxItems": 50000},
+    "criteria": {"type": ["array", "null"], "items": {"$ref": "urn:taskcheck:v1:criterion"}, "maxItems": 50000},
+    "requirements_audit": {
+      "type": ["array", "null"],
+      "items": {
+        "type": "object",
+        "properties": {
+          "source": {"$ref": "urn:taskcheck:v1:quote"},
+          "criterion_id": {"type": "string", "maxLength": 1048576},
+          "decision": {"type": "string", "enum": ["mapped", "missing", "ambiguous", "duplicate", "excluded"]},
+          "reason": {"type": "string", "maxLength": 1048576}
+        },
+        "required": ["source", "criterion_id", "decision", "reason"],
+        "additionalProperties": false
+      },
+      "maxItems": 50000
+    },
+    "obligations": {"type": ["array", "null"], "items": {"$ref": "urn:taskcheck:v1:obligation"}, "maxItems": 50000},
+    "work_types": {"type": ["array", "null"], "items": {"type": "string", "maxLength": 1048576}, "maxItems": 50000},
+    "areas": {"type": ["array", "null"], "items": {"type": "string", "maxLength": 1048576}, "maxItems": 50000},
+    "profile_facts": {
+      "type": "object", "maxProperties": 128,
+      "propertyNames": {"pattern": "^[a-z][a-z_]{0,63}$"},
+      "additionalProperties": {"type": "array", "items": {"type": "string", "maxLength": 8192}, "maxItems": 50000, "uniqueItems": true}
+    },
+    "review_questions": {"type": ["array", "null"], "items": {"$ref": "urn:taskcheck:v1:review_question"}, "maxItems": 50000},
+    "routing_decisions": {"type": ["array", "null"], "items": {"$ref": "urn:taskcheck:v1:routing_decision"}, "maxItems": 50000},
+    "risks": {"type": ["array", "null"], "items": {"type": "string", "maxLength": 1048576}, "maxItems": 50000},
+    "roles": {"type": ["array", "null"], "items": {"type": "string", "maxLength": 1048576}, "maxItems": 50000},
+    "assignments": {"type": ["array", "null"], "items": {"$ref": "urn:taskcheck:v1:routing_decision"}, "maxItems": 50000},
+    "checks": {"type": ["array", "null"], "items": {"type": "string", "maxLength": 1048576}, "maxItems": 50000},
+    "registry_digests": {"type":"object","additionalProperties":{"type":"string","pattern":"^[a-f0-9]{64}$"}},
+    "scenarios": {"type": ["array", "null"], "items": {"$ref": "urn:taskcheck:v1:scenario"}, "maxItems": 50000},
+    "questions": {"type": ["array", "null"], "items": {"type": "string", "maxLength": 1048576}, "maxItems": 50000},
+    "gaps": {"type": ["array", "null"], "items": {"$ref": "urn:taskcheck:v1:gap"}, "maxItems": 50000},
+    "limits": {
+      "type": "object",
+      "properties": {
+        "parallel": {"type": "integer"},
+        "max_calls": {"type": "integer"},
+        "run_timeout": {"type": "string", "maxLength": 1048576},
+        "job_timeout": {"type": "string", "maxLength": 1048576},
+        "max_retries": {"type": "integer"},
+        "max_input_bytes_per_call": {"type": "integer"},
+        "max_output_bytes_per_call": {"type": "integer"},
+        "max_cost_usd": {"type": ["number", "null"]},
+        "cost_policy": {"type": "string", "maxLength": 1048576}
+      },
+      "required": [
+        "parallel",
+        "max_calls",
+        "run_timeout",
+        "job_timeout",
+        "max_retries",
+        "max_input_bytes_per_call",
+        "max_output_bytes_per_call",
+        "max_cost_usd",
+        "cost_policy"
+      ],
+      "additionalProperties": false
+    },
+    "estimated_usage": {
+      "type": "object",
+      "properties": {
+        "max_calls": {"type": "integer"},
+        "calls": {"type": "integer"},
+        "remaining_calls": {"type": "integer"},
+        "planned_calls": {"type": "integer"},
+        "checks_run": {"type": "integer"},
+        "estimated_cost_usd":{"type":"number","minimum":0},
+        "cost_usd": {"type": ["number", "null"]},
+        "tokens": {"type": ["integer", "null"]}
+      },
+      "required": ["max_calls", "calls", "remaining_calls", "planned_calls", "checks_run", "cost_usd", "tokens"],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema_version",
+    "plan_id",
+    "parent_plan_id",
+    "revision",
+    "budget_id",
+    "input_digest",
+    "mode",
+    "review_type",
+    "simulation",
+    "evaluation",
+    "snapshot_id",
+    "subjects",
+    "discovery",
+    "authority",
+    "criteria",
+    "requirements_audit",
+    "obligations",
+    "work_types",
+    "areas",
+    "review_questions",
+    "routing_decisions",
+    "risks",
+    "roles",
+    "assignments",
+    "checks",
+    "scenarios",
+    "questions",
+    "gaps",
+    "limits",
+    "estimated_usage"
+  ],
+  "additionalProperties": false
+}

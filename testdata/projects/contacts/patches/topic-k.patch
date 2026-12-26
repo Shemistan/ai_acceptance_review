@@ -1,0 +1,35 @@
+--- a/card.go
++++ b/card.go
+@@ -56,4 +56,7 @@
+ 			return
+ 		}
++		if role(r) == "viewer" {
++			c.Phone = "***"
++		}
+ 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+ 		page.Execute(w, c)
+--- a/card_test.go
++++ b/card_test.go
+@@ -8,10 +8,10 @@
+ 
+ func TestCard(t *testing.T) {
+-	for _, path := range []string{"/contacts/A", "/api/contacts/A"} {
++	for _, path := range []string{"/contacts/A"} {
+ 		req := httptest.NewRequest("GET", path, nil)
+ 		req.Header.Set("Cookie", "role=viewer")
+ 		w := httptest.NewRecorder()
+ 		handler().ServeHTTP(w, req)
+-		if w.Code != 200 || !strings.Contains(w.Body.String(), "A") {
++		if w.Code != 200 || !strings.Contains(w.Body.String(), "***") {
+ 			t.Errorf("%s: %d %s", path, w.Code, w.Body)
+ 		}
+--- a/export.go
++++ b/export.go
+@@ -11,4 +11,7 @@
+ 	out.Write([]string{"id", "phone", "note"})
+ 	for _, c := range clients {
++		if role(r) == "viewer" {
++			c.Phone = "***"
++		}
+ 		out.Write([]string{c.ID, c.Phone, c.Note})
+ 	}

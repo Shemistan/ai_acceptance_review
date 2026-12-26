@@ -1,0 +1,1 @@
+{"openapi":"3.0.2","paths":{"/a":{"get":{"operationId":"duplicate","responses":{}}},"/b":{"get":{"operationId":"duplicate","responses":{}}},"/c":{"get":{"parameters":[{"$ref":"../../outside.yaml"}],"responses":{}}}}}

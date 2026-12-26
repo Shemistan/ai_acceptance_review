@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:project_config",
+  "type": "object",
+  "properties": {
+    "version": {"$ref": "urn:taskcheck:v1:config#/properties/version"},
+    "policy_id": {"$ref": "urn:taskcheck:v1:config#/properties/policy_id"},
+    "git": {"$ref": "urn:taskcheck:v1:config#/properties/git"},
+    "limits": {"$ref": "urn:taskcheck:v1:config#/properties/limits"},
+    "checks": {"$ref": "urn:taskcheck:v1:config#/properties/checks"},
+    "privacy": {"$ref": "urn:taskcheck:v1:config#/properties/privacy"},
+    "requirements": {"$ref": "urn:taskcheck:v1:config#/properties/requirements"}
+  },
+  "required": ["version"],
+  "additionalProperties": false
+}

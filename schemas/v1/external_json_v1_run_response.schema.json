@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:external_json_v1_run_response",
+  "type": "object",
+  "properties": {
+    "protocol_version": {"type": "integer", "const": 1},
+    "job_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+    "status": {"enum": ["ok", "error", "refused"]},
+    "effective_model": {"type": "string", "minLength": 1, "maxLength": 4096},
+    "result": {"type": ["object", "null"]},
+    "usage": {
+      "type": ["object", "null"],
+      "properties": {
+        "tokens": {"type": ["integer", "null"], "minimum": 0},
+        "estimated_cost_usd": {"type": ["number", "null"], "minimum": 0}
+      },
+      "required": ["tokens", "estimated_cost_usd"],
+      "additionalProperties": false
+    },
+    "error": {"type": ["string", "null"], "minLength": 1, "maxLength": 4096}
+  },
+  "required": ["protocol_version", "job_id", "status", "effective_model", "result", "usage", "error"],
+  "additionalProperties": false,
+  "if": {"properties": {"status": {"const": "ok"}}},
+  "then": {"properties": {"result": {"type": "object"}, "error": {"type": "null"}}},
+  "else": {"properties": {"result": {"type": "null"}, "error": {"type": "string"}}}
+}

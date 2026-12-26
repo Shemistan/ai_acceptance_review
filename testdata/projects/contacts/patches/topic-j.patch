@@ -1,0 +1,40 @@
+--- a/card.go
++++ b/card.go
+@@ -51,4 +51,7 @@
+ 			continue
+ 		}
++		if role(r) == "viewer" {
++			c.Phone = "***"
++		}
+ 		if r.Pattern == "GET /api/contacts/{id}" {
+ 			w.Header().Set("Content-Type", "application/json")
+--- a/card_test.go
++++ b/card_test.go
+@@ -13,5 +13,5 @@
+ 		w := httptest.NewRecorder()
+ 		handler().ServeHTTP(w, req)
+-		if w.Code != 200 || !strings.Contains(w.Body.String(), "A") {
++		if w.Code != 200 || !strings.Contains(w.Body.String(), "***") {
+ 			t.Errorf("%s: %d %s", path, w.Code, w.Body)
+ 		}
+--- a/export.go
++++ b/export.go
+@@ -4,5 +4,8 @@
+ 	"encoding/csv"
+ 	"net/http"
++	"sync/atomic"
+ )
++
++var downloads atomic.Uint64
+ 
+ func export(w http.ResponseWriter, r *http.Request) {
+@@ -10,5 +13,9 @@
+ 	out := csv.NewWriter(w)
+ 	out.Write([]string{"id", "phone", "note"})
++	hide := role(r) == "viewer" && downloads.Add(1)%2 == 0
+ 	for _, c := range clients {
++		if hide {
++			c.Phone = "***"
++		}
+ 		out.Write([]string{c.ID, c.Phone, c.Note})
+ 	}

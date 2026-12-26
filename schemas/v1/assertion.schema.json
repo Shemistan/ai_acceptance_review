@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:assertion",
+  "type": "object",
+  "properties": {
+    "assertion_id": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+    "obligation_id": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+    "criterion_id": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+    "policy_id": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+    "actor_ref": {"type":"string","minLength":0,"maxLength":128},
+    "session_ref": {"type":"string","minLength":0,"maxLength":128},
+    "surface": {"type":"string","enum":["http_json","http_csv","http_html","browser","fixture"]},
+    "preconditions": {
+      "type": "array",
+      "items": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+      "minItems": 0,
+      "maxItems": 1024,
+      "uniqueItems": true
+    },
+    "actual": {
+      "type": "object",
+      "properties": {"ref":{"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_-]{0,127}\\.[A-Za-z0-9_][A-Za-z0-9_-]{0,127}$"}},
+      "required": ["ref"],
+      "additionalProperties": false
+    },
+    "expected": {
+      "anyOf": [
+        {
+          "anyOf": [
+            {"type":["string","boolean","number","null"],"maxLength":4096},
+            {
+              "type": "object",
+              "properties": {"ref":{"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_-]{0,127}\\.[A-Za-z0-9_][A-Za-z0-9_-]{0,127}$"}},
+              "required": ["ref"],
+              "additionalProperties": false
+            }
+          ]
+        },
+        {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {"type":["string","boolean","number","null"],"maxLength":4096},
+              {
+                "type": "object",
+                "properties": {"ref":{"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_-]{0,127}\\.[A-Za-z0-9_][A-Za-z0-9_-]{0,127}$"}},
+                "required": ["ref"],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "minItems": 0,
+          "maxItems": 50000
+        }
+      ]
+    },
+    "comparator": {
+      "type": "string",
+      "enum": [
+        "equal_v1",
+        "not_equal_v1",
+        "lt_v1",
+        "lte_v1",
+        "gt_v1",
+        "gte_v1",
+        "present_v1",
+        "absent_v1",
+        "contains_v1",
+        "not_contains_v1",
+        "size_v1",
+        "id_set_equal_v1",
+        "set_equal_v1",
+        "list_equal_v1",
+        "multiset_equal_v1",
+        "phone_digits_v1"
+      ]
+    },
+    "comparator_version": {"type":"integer","const":1},
+    "source_refs": {
+      "type": "array",
+      "items": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+      "minItems": 1,
+      "maxItems": 1024,
+      "uniqueItems": true
+    }
+  },
+  "required": [
+    "assertion_id",
+    "obligation_id",
+    "actor_ref",
+    "session_ref",
+    "surface",
+    "preconditions",
+    "actual",
+    "expected",
+    "comparator",
+    "comparator_version",
+    "source_refs"
+  ],
+  "additionalProperties": false,
+  "oneOf": [{"required":["criterion_id"]},{"required":["policy_id"]}]
+}

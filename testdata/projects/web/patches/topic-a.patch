@@ -1,0 +1,9 @@
+--- a/public/app.js
++++ b/public/app.js
+@@ -21,5 +21,5 @@
+ panel.onsubmit = event => {
+   event.preventDefault()
+-  render(courses)
++  render(available.checked ? courses.filter(course => course.available) : courses)
+ }
+ 

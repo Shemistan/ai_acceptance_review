@@ -1,0 +1,4 @@
+Item:
+  type: object
+  properties:
+    child: {$ref: '#/Item'}

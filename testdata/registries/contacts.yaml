@@ -1,0 +1,158 @@
+schema_version: 1
+version: 1
+subject_id: "main"
+service_id: "contacts"
+processes:
+  - unit_id: "app"
+    build: ["go", "build", "."]
+    start: ["./server", "-addr", ":8080"]
+    readiness: "/me"
+    depends_on: []
+stop_order: ["app"]
+roles: {"viewer": "session", "authorized": "session"}
+fixtures: ["synthetic"]
+cleanup: "dispose"
+probe_writes: false
+transport:
+  identities:
+    viewer: {"headers": {"Cookie": ["role=viewer"]}, "path": "/me", "role_pointer": "/role"}
+    authorized: {"headers": {"Cookie": ["role=authorized"]}, "path": "/me", "role_pointer": "/role"}
+  operations:
+    html:
+      delimiter: 44
+      row_key: "A"
+      verify_role: "authorized"
+      verify_path: "/api/contacts/A"
+      id_pointer: "/id"
+      value_pointer: "/phone"
+      fixture_value: "+12025550146"
+      unpaged: true
+    api:
+      delimiter: 44
+      row_key: "A"
+      verify_role: "authorized"
+      verify_path: "/api/contacts/A"
+      id_pointer: "/id"
+      value_pointer: "/phone"
+      fixture_value: "+12025550146"
+      unpaged: true
+    export:
+      delimiter: 44
+      row_key: "A"
+      verify_role: "authorized"
+      verify_path: "/api/contacts/A"
+      id_pointer: "/id"
+      value_pointer: "/phone"
+      fixture_value: "+12025550146"
+      unpaged: true
+    privileged:
+      delimiter: 44
+      row_key: "A"
+      verify_role: "authorized"
+      verify_path: "/api/contacts/A"
+      id_pointer: "/id"
+      value_pointer: "/phone"
+      fixture_value: "+12025550146"
+      unpaged: true
+checks:
+  - check_id: "card-viewer"
+    executor: "http"
+    image: "scratch@sha256:fd02659ff7d1e52de84cf5736746ced5b0334b479b1da71d24e4c5021b1dcfcb"
+    env: []
+    limits: {"max_steps": 64, "max_rows": 100, "timeout_seconds": 120}
+    first: ["html", "api"]
+    operations:
+      - operation_id: "html"
+        effect: "read"
+        surface: "http_html"
+        method: "GET"
+        path: "/contacts/A"
+        roles: ["viewer"]
+        inputs: {}
+        outputs: {"value": "string"}
+        comparators: ["phone_digits_v1"]
+        preconditions: []
+        probe: false
+        extract: {"value": "#phone"}
+        next: ["html", "api"]
+      - operation_id: "api"
+        effect: "read"
+        surface: "http_json"
+        method: "GET"
+        path: "/api/contacts/A"
+        roles: ["viewer"]
+        inputs: {}
+        outputs: {"value": "string"}
+        comparators: ["phone_digits_v1"]
+        preconditions: []
+        probe: false
+        extract: {"value": "/phone"}
+        next: ["html", "api"]
+  - check_id: "csv-viewer"
+    executor: "http"
+    image: "scratch@sha256:fd02659ff7d1e52de84cf5736746ced5b0334b479b1da71d24e4c5021b1dcfcb"
+    env: []
+    limits: {"max_steps": 64, "max_rows": 100, "timeout_seconds": 120}
+    first: ["export"]
+    operations:
+      - operation_id: "export"
+        effect: "read"
+        surface: "http_csv"
+        method: "GET"
+        path: "/contacts.csv"
+        roles: ["viewer"]
+        inputs: {}
+        outputs: {"value": "string"}
+        comparators: ["phone_digits_v1"]
+        preconditions: []
+        probe: false
+        extract: {"value": "id/phone"}
+        next: ["export"]
+  - check_id: "csv-authorized"
+    executor: "http"
+    image: "scratch@sha256:fd02659ff7d1e52de84cf5736746ced5b0334b479b1da71d24e4c5021b1dcfcb"
+    env: []
+    limits: {"max_steps": 64, "max_rows": 100, "timeout_seconds": 120}
+    first: ["privileged"]
+    operations:
+      - operation_id: "privileged"
+        effect: "read"
+        surface: "http_csv"
+        method: "GET"
+        path: "/contacts.csv"
+        roles: ["authorized"]
+        inputs: {}
+        outputs: {"value": "string"}
+        comparators: ["phone_digits_v1"]
+        preconditions: []
+        probe: false
+        extract: {"value": "id/phone"}
+        next: ["privileged"]
+  - check_id: "export-status"
+    executor: "http"
+    image: "scratch@sha256:fd02659ff7d1e52de84cf5736746ced5b0334b479b1da71d24e4c5021b1dcfcb"
+    env: []
+    limits: {"max_steps": 64, "max_rows": 100, "timeout_seconds": 120}
+    first: ["status"]
+    operations:
+      - operation_id: "status"
+        effect: "read"
+        surface: "http_csv"
+        method: "GET"
+        path: "/contacts.csv"
+        roles: ["viewer"]
+        inputs: {}
+        outputs: {"status": "integer"}
+        comparators: ["equal_v1"]
+        preconditions: []
+        probe: false
+        extract: {"status": "$status"}
+        next: ["status"]
+  - check_id: "go-tests"
+    executor: "go"
+    image: "scratch@sha256:fd02659ff7d1e52de84cf5736746ced5b0334b479b1da71d24e4c5021b1dcfcb"
+    env: []
+    limits: {"max_steps": 64, "max_rows": 100, "timeout_seconds": 120}
+    first: []
+    operations: []
+    test_name: "TestCard"

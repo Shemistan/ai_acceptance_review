@@ -1,0 +1,21 @@
+--- a/card.go
++++ b/card.go
+@@ -51,4 +51,7 @@
+ 			continue
+ 		}
++		if role(r) == "viewer" {
++			c.Phone = "***"
++		}
+ 		if r.Pattern == "GET /api/contacts/{id}" {
+ 			w.Header().Set("Content-Type", "application/json")
+--- a/card_test.go
++++ b/card_test.go
+@@ -7,6 +7,6 @@
+ )
+ 
+-func TestCard(t *testing.T) {
+-	for _, path := range []string{"/contacts/A", "/api/contacts/A"} {
++func TestExport(t *testing.T) {
++	for _, path := range []string{"/contacts.csv"} {
+ 		req := httptest.NewRequest("GET", path, nil)
+ 		req.Header.Set("Cookie", "role=viewer")

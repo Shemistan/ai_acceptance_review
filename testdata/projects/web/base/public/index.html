@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Каталог курсов</title>
+<link rel="stylesheet" href="/style.css">
+<main>
+  <h1>Каталог курсов</h1>
+  <button id="toggle" aria-expanded="false" aria-controls="panel">Фильтры</button>
+  <form id="panel" aria-label="Фильтры" hidden>
+    <label><input type="checkbox" id="available"> Только доступные</label>
+    <button id="apply" type="submit">Применить</button>
+  </form>
+  <ul id="courses" aria-live="polite"></ul>
+</main>
+<script type="module" src="/app.js"></script>
+</html>

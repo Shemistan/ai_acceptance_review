@@ -1,0 +1,282 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:eval_report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "suite_version",
+    "seed",
+    "repeats",
+    "independent_tasks",
+    "evaluation",
+    "simulation",
+    "execution",
+    "model_change",
+    "input_sha256",
+    "registry_sha256",
+    "strategies",
+    "additional",
+    "common",
+    "exclusions",
+    "projects",
+    "results"
+  ],
+  "properties": {
+    "schema_version": {"const": 1},
+    "suite_version": {"const": 1},
+    "seed": {"type": "integer"},
+    "repeats": {"type": "integer", "minimum": 1},
+    "independent_tasks": {"type": "integer", "minimum": 1},
+    "evaluation": {"const": true},
+    "simulation": {"type": "boolean"},
+    "execution": {"enum": ["replay", "real", "none"]},
+    "live_skipped": {"type": "string", "minLength": 1},
+    "profile": {"type": "string", "minLength": 1},
+    "observed_models": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "requested_model": {"type": "string", "minLength": 1},
+    "model_change": {"type": "boolean"},
+    "input_sha256": {"type": "object", "additionalProperties": {"$ref": "#/$defs/digest"}},
+    "registry_sha256": {"type": "object", "additionalProperties": {"$ref": "#/$defs/digest"}},
+    "strategies": {"$ref": "#/$defs/strategies"},
+    "additional": {"$ref": "#/$defs/strategies"},
+    "common": {"$ref": "#/$defs/models"},
+    "exclusions": {"$ref": "#/$defs/counts"},
+    "projects": {"type": "object", "additionalProperties": {"$ref": "#/$defs/project"}},
+    "results": {"type": "array", "items": {"$ref": "#/$defs/result"}, "minItems": 1}
+  },
+  "if": {"properties": {"simulation": {"const": true}}},
+  "then": {
+    "required": ["live_skipped"],
+    "properties": {"results": {"items": {"properties": {"simulation": {"const": true}}}}}
+  },
+  "else": {
+    "required": ["profile", "requested_model"],
+    "not": {"required": ["live_skipped"]},
+    "properties": {"results": {"items": {"properties": {"simulation": {"const": false}}}}}
+  },
+  "$defs": {
+    "digest": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "count": {"type": "integer", "minimum": 0},
+    "ratio": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["count", "total", "rate"],
+      "properties": {
+        "count": {"$ref": "#/$defs/count"},
+        "total": {"$ref": "#/$defs/count"},
+        "rate": {"type": ["number", "null"], "minimum": 0, "maximum": 1}
+      },
+      "if": {"properties": {"total": {"const": 0}}},
+      "then": {"properties": {"count": {"const": 0}, "rate": {"type": "null"}}},
+      "else": {"properties": {"rate": {"type": "number"}}}
+    },
+    "usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["calls", "cost_usd", "tokens", "unknown_prices"],
+      "properties": {
+        "calls": {"$ref": "#/$defs/count"},
+        "cost_usd": {"type": ["number", "null"], "minimum": 0},
+        "tokens": {"type": ["integer", "null"], "minimum": 0},
+        "unknown_prices": {"$ref": "#/$defs/ratio"}
+      }
+    },
+    "stages": {"type": "object", "additionalProperties": {"$ref": "#/$defs/usage"}},
+    "counts": {"type": "object", "additionalProperties": {"$ref": "#/$defs/count"}},
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "completed",
+        "complete",
+        "false_acceptance",
+        "false_block",
+        "inconclusive",
+        "wrong_insufficient",
+        "missed_defects",
+        "arbitration_losses",
+        "second_reviewer",
+        "ambiguous_matches",
+        "planning",
+        "accessible_planning",
+        "failures",
+        "gaps",
+        "first_loss",
+        "usage",
+        "stages",
+        "p50_ms",
+        "p95_ms"
+      ],
+      "properties": {
+        "completed": {"$ref": "#/$defs/ratio"},
+        "complete": {"$ref": "#/$defs/ratio"},
+        "false_acceptance": {"$ref": "#/$defs/ratio"},
+        "false_block": {"$ref": "#/$defs/ratio"},
+        "inconclusive": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["defective", "fixed", "insufficient"],
+          "properties": {
+            "defective": {"$ref": "#/$defs/ratio"},
+            "fixed": {"$ref": "#/$defs/ratio"},
+            "insufficient": {"$ref": "#/$defs/ratio"}
+          }
+        },
+        "wrong_insufficient": {"$ref": "#/$defs/ratio"},
+        "missed_defects": {"$ref": "#/$defs/ratio"},
+        "arbitration_losses": {"$ref": "#/$defs/ratio"},
+        "second_reviewer": {"$ref": "#/$defs/ratio"},
+        "ambiguous_matches": {"type": "integer", "minimum": 0},
+        "planning": {"$ref": "#/$defs/ratio"},
+        "accessible_planning": {"$ref": "#/$defs/ratio"},
+        "failures": {"$ref": "#/$defs/counts"},
+        "gaps": {"$ref": "#/$defs/counts"},
+        "first_loss": {"$ref": "#/$defs/counts"},
+        "usage": {"$ref": "#/$defs/usage"},
+        "stages": {"$ref": "#/$defs/stages"},
+        "p50_ms": {"type": ["integer", "null"], "minimum": 0},
+        "p95_ms": {"type": ["integer", "null"], "minimum": 0}
+      }
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "setup_ms",
+        "first_check_ms",
+        "edits_before",
+        "edits_after",
+        "tasks_without_edits",
+        "planning",
+        "justified_assignments",
+        "paid_duplicates",
+        "missing_competencies",
+        "independent_transfer"
+      ],
+      "properties": {
+        "setup_ms": {"type": ["integer", "null"], "minimum": 0},
+        "first_check_ms": {"type": ["integer", "null"], "minimum": 0},
+        "edits_before": {"type": ["integer", "null"], "minimum": 0},
+        "edits_after": {"type": "integer", "minimum": 0},
+        "tasks_without_edits": {"$ref": "#/$defs/ratio"},
+        "planning": {"$ref": "#/$defs/ratio"},
+        "justified_assignments": {"$ref": "#/$defs/ratio"},
+        "paid_duplicates": {"type": "integer", "minimum": 0},
+        "missing_competencies": {"type": "integer", "minimum": 0},
+        "independent_transfer": {"type": "boolean"}
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stage", "decision"],
+      "properties": {
+        "stage": {"enum": ["audit", "skeptic", "arbiter"]},
+        "decision": {"enum": ["incomplete", "mapped", "unresolved", "refuted"]},
+        "finding_id": {"type": "string", "minLength": 1}
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "strategy",
+        "pair",
+        "project",
+        "repeat",
+        "base_sha256",
+        "snapshot_id",
+        "task_sha256",
+        "registry_sha256",
+        "execution",
+        "simulation",
+        "evaluation",
+        "exit_code",
+        "complete",
+        "class",
+        "duration_ms",
+        "stages"
+      ],
+      "properties": {
+        "strategy": {"enum": ["0", "A", "B", "C", "D"]},
+        "pair": {"type": "string", "minLength": 1},
+        "project": {"type": "string", "minLength": 1},
+        "repeat": {"type": "integer", "minimum": 1},
+        "condition": {"type": "string", "minLength": 1},
+        "base_sha256": {"$ref": "#/$defs/digest"},
+        "snapshot_id": {"$ref": "#/$defs/digest"},
+        "task_sha256": {"$ref": "#/$defs/digest"},
+        "registry_sha256": {"$ref": "#/$defs/digest"},
+        "execution": {"enum": ["replay", "real", "none"]},
+        "simulation": {"type": "boolean"},
+        "evaluation": {"const": true},
+        "models": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "unavailable": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "verdict": {"enum": ["accepted", "accepted_with_notes", "changes_requested", "inconclusive"]},
+        "exit_code": {"enum": [0, 10, 20, 4]},
+        "complete": {"type": "boolean"},
+        "class": {"enum": ["fixed", "defective", "insufficient"]},
+        "failure": {"type": "string", "minLength": 1},
+        "duration_ms": {"type": "integer", "minimum": 0},
+        "stages": {"$ref": "#/$defs/stages"},
+        "gaps": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "events": {"type": "array", "items": {"$ref": "#/$defs/event"}},
+        "extracted": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "planned": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "observed": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "violations": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "rejected": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "second_only": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "losses": {
+          "type": "object",
+          "additionalProperties": {"enum": ["extraction", "binding", "assignment", "execution", "comparison", "decision"]}
+        }
+      },
+      "if": {"properties": {"strategy": {"const": "0"}}},
+      "then": {"properties": {"stages": {"maxProperties": 0}}, "not": {"required": ["models"]}},
+      "oneOf": [
+        {
+          "required": ["verdict"],
+          "properties": {"verdict": {"enum": ["accepted", "accepted_with_notes"]}, "exit_code": {"const": 0}, "complete": {"const": true}}
+        },
+        {
+          "required": ["verdict"],
+          "properties": {"verdict": {"enum": ["changes_requested"]}, "exit_code": {"const": 10}}
+        },
+        {
+          "required": ["verdict"],
+          "properties": {"verdict": {"enum": ["inconclusive"]}, "exit_code": {"const": 20}}
+        },
+        {
+          "required": ["failure"],
+          "properties": {"exit_code": {"const": 4}},
+          "not": {"required": ["verdict"]}
+        }
+      ]
+    },
+    "strategies": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["0", "A", "B", "C", "D"],
+      "properties": {
+        "0": {"$ref": "#/$defs/metrics"},
+        "A": {"$ref": "#/$defs/metrics"},
+        "B": {"$ref": "#/$defs/metrics"},
+        "C": {"$ref": "#/$defs/metrics"},
+        "D": {"$ref": "#/$defs/metrics"}
+      }
+    },
+    "models": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["A", "B", "C", "D"],
+      "properties": {
+        "A": {"$ref": "#/$defs/metrics"},
+        "B": {"$ref": "#/$defs/metrics"},
+        "C": {"$ref": "#/$defs/metrics"},
+        "D": {"$ref": "#/$defs/metrics"}
+      }
+    }
+  }
+}

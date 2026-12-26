@@ -1,0 +1,16 @@
+--- a/orders.go
++++ b/orders.go
+@@ -63,6 +63,12 @@
+ 		mu.Lock()
+ 		defer mu.Unlock()
++		visible := make([]order, 0, len(rows))
++		for _, item := range rows {
++			if flag == "true" || item.State == "active" {
++				visible = append(visible, item)
++			}
++		}
+ 		if r.URL.Path == "/orders" {
+-			json.NewEncoder(w).Encode(rows)
++			json.NewEncoder(w).Encode(visible)
+ 			return
+ 		}

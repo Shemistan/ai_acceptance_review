@@ -1,0 +1,90 @@
+openapi: 3.0.3
+info: {title: learning, version: '1'}
+security:
+  - session: []
+paths:
+  /:
+    get:
+      operationId: practice
+      security: []
+      responses:
+        '200':
+          description: practice
+          content:
+            text/html:
+              schema: {type: string}
+  /login:
+    post:
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [student]
+              properties:
+                student: {type: string, enum: [s1, s2]}
+      responses:
+        '204':
+          description: login
+  /api/me:
+    get:
+      operationId: identity
+      responses:
+        '200':
+          description: identity
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StudentLesson'}
+        '401': {description: Access denied}
+  /api/lessons/1/attempts:
+    post:
+      operationId: submitAttempt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [answer]
+              properties:
+                answer: {type: string}
+      responses:
+        '200':
+          description: submitAttempt
+          content:
+            application/json:
+              schema: {type: object, properties: {student: {type: string}, lesson: {type: string}, attempt: {type: string}, passed: {type: boolean}, final: {type: boolean}}}
+        '401': {description: Access denied}
+  /api/progress:
+    get:
+      operationId: progress
+      responses:
+        '200':
+          description: progress
+          content:
+            application/json:
+              schema: {type: object, properties: {student: {type: string}, lesson: {type: string}, attempt: {type: string}, unlocked: {type: boolean}}}
+        '401': {description: Access denied}
+  /api/lessons/2:
+    get:
+      operationId: lessonContent
+      responses:
+        '200':
+          description: lessonContent
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StudentLesson'}
+        '401': {description: Access denied}
+        '403': {description: Forbidden}
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: sid}
+  schemas:
+    StudentLesson:
+      type: object
+      properties:
+        student: {type: string}
+        lesson: {type: object, properties: {id: {type: string}, prompt: {type: string}}}

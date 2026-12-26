@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:observation",
+  "type": "object",
+  "properties": {
+    "tested_revisions":{"type":"object","additionalProperties":{"type":"string"}},
+    "scenario_id":{"type":"string"}, "assertion_id":{"type":"string"}, "attempt_id":{"type":"string"},
+    "actor_ref":{"type":"string"}, "session_ref":{"type":"string"}, "comparator":{"type":"string"},
+    "expected":{"type":"string"}, "actual":{"type":"object"}, "environment":{"type":"object"},
+    "reason_code":{"type":"string"}, "unstable":{"type":"boolean"},
+    "obligation_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+    "snapshot_id": {"type": "string", "maxLength": 1048576},
+    "subject_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+    "sample": {"type": "string", "maxLength": 1048576},
+    "result": {"type": "string", "maxLength": 1048576},
+    "evidence_ids": {
+      "type": ["array", "null"],
+      "items": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+      "maxItems": 50000,
+      "uniqueItems": true
+    },
+    "kind": {"type": "string", "maxLength": 1048576},
+    "verified": {"type": "boolean"}
+  },
+  "required": ["obligation_id", "snapshot_id", "subject_id", "sample", "result", "evidence_ids", "kind", "verified"],
+  "additionalProperties": false
+}

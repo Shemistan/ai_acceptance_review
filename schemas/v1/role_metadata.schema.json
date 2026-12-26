@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:role_metadata",
+  "type": "object",
+  "properties": {
+    "version": {"type": "integer", "const": 1},
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,127}$"},
+    "title": {"type": "string", "minLength": 1, "maxLength": 128},
+    "signals": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 128}, "minItems": 1, "maxItems": 32, "uniqueItems": true},
+    "competencies": {"type": "array", "items": {"type": "string", "pattern": "^[a-z][a-z_]{0,63}$"}, "minItems": 1, "maxItems": 32, "uniqueItems": true},
+    "capabilities": {"type": "array", "const": ["text"]},
+    "check_ids": {"type": "array", "maxItems": 0},
+    "max_context_bytes": {"type": "integer", "minimum": 1, "maximum": 1048576},
+    "question": {"type": "string", "minLength": 1, "maxLength": 1024},
+    "minimum_evidence": {"type": "string", "minLength": 1, "maxLength": 1024}
+  },
+  "required": ["version", "id", "title", "signals", "competencies", "capabilities", "check_ids", "max_context_bytes", "question", "minimum_evidence"],
+  "additionalProperties": false
+}

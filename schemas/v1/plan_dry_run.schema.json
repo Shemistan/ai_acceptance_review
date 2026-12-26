@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:plan_dry_run",
+  "type": "object",
+  "properties": {
+    "schema_version": {"type": "integer", "const": 1},
+    "dry_run": {"type": "boolean", "const": true},
+    "mode": {"type": "string", "enum": ["auto","matrix","manual","hybrid","budget"]},
+    "review_type": {"type": "string", "enum": ["acceptance", "code_review"]},
+    "snapshot_id": {"type": ["string", "null"],"pattern": "^[0-9a-f]{64}$"},
+    "git": {
+      "type": ["object", "null"],
+      "properties": {
+        "scope": {"type": "string", "enum": ["branch", "worktree", "staged"]},
+        "base_sha": {"type": "string", "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"},
+        "merge_base_sha": {"type": "string", "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"},
+        "head_sha": {"type": "string", "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"},
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "status": {"type": "string", "enum": ["renamed", "deleted", "added", "modified"]},
+              "path": {"type": "string", "minLength": 1,"maxLength": 4096},
+              "old_path": {"type": "string", "minLength": 1,"maxLength": 4096}
+            },
+            "required": ["status", "path"],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 50000,
+          "uniqueItems": true
+        },
+        "outside": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1,"maxLength": 4096},
+          "minItems": 0,
+          "maxItems": 50000,
+          "uniqueItems": true
+        }
+      },
+      "required": ["scope", "base_sha", "merge_base_sha", "head_sha", "changes", "outside"],
+      "additionalProperties": false
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind":{"type":"string"},"origin":{"type":"string"},"version":{"type":"string"},
+          "id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+          "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "purpose": {"type": "string", "enum": ["target", "context"]},
+          "authority": {
+            "type": "string",
+            "enum": ["unknown", "candidate_unapproved", "owner_input", "approved_revision", "trusted_tracker"]
+          }
+        },
+        "required": ["id", "digest", "purpose", "authority"],
+        "additionalProperties": false
+      },
+      "minItems": 0,
+      "maxItems": 50000,
+      "uniqueItems": true
+    },
+    "roles": {
+      "type": "array",
+      "items": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+      "minItems": 0,
+      "maxItems": 50000,
+      "uniqueItems": true
+    },
+    "gaps": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1,"maxLength": 8192},
+      "minItems": 0,
+      "maxItems": 50000,
+      "uniqueItems": true
+    },
+    "limits": {
+      "type": "object",
+      "properties": {
+        "max_calls": {"type": "integer", "minimum": 1,"maximum": 2147483647},
+        "parallel": {"type": "integer", "minimum": 1,"maximum": 2147483647},
+        "run_timeout": {"type": "string", "minLength": 1,"maxLength": 4096}
+      },
+      "required": ["max_calls", "parallel", "run_timeout"],
+      "additionalProperties": false
+    },
+    "estimated_usage": {
+      "type": "object",
+      "properties": {
+        "min_calls": {"type": "integer", "minimum": 0,"maximum": 2147483647},
+        "max_calls": {"type": "integer", "minimum": 0,"maximum": 2147483647},
+        "deficit": {"type": "integer", "minimum": 0,"maximum": 2147483647},
+        "cost_usd": {"type": "null"}
+      },
+      "required": ["min_calls", "max_calls", "deficit", "cost_usd"],
+      "additionalProperties": false
+    },
+    "actual_calls": {"type": "integer", "const": 0}
+  },
+  "required": [
+    "schema_version",
+    "dry_run",
+    "mode",
+    "review_type",
+    "snapshot_id",
+    "git",
+    "sources",
+    "roles",
+    "gaps",
+    "limits",
+    "estimated_usage",
+    "actual_calls"
+  ],
+  "additionalProperties": false
+}

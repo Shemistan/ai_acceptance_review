@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Практикум</title>
+<main>
+  <h1>Практикум</h1>
+  <button data-student="s1">Первый ученик</button>
+  <button data-student="s2">Второй ученик</button>
+  <p id="identity"></p>
+  <form hidden>
+    <h2 id="question"></h2>
+    <label>Ответ <input name="answer" required></label>
+    <button>Проверить</button>
+  </form>
+  <p role="status"></p>
+  <button id="next" disabled>Продолжить</button>
+  <p id="lesson"></p>
+</main>
+<script type="module" src="/client/app.js"></script>
+</html>

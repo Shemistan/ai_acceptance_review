@@ -1,0 +1,5 @@
+{
+  "name": "taskcheck",
+  "version": "0.1.0",
+  "description": "Приёмка задач через локальный CLI TaskCheck по явной команде."
+}

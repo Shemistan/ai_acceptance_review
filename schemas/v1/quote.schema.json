@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:quote",
+  "type": "object",
+  "properties": {
+    "id": {"type": "string", "maxLength": 1048576},
+    "start_byte": {"type": "integer", "minimum": 0},
+    "end_byte": {"type": "integer", "minimum": 1},
+    "start_line": {"type": "integer", "minimum": 1},
+    "end_line": {"type": "integer", "minimum": 1},
+    "quote": {"type": "string", "maxLength": 1048576, "minLength": 1}
+  },
+  "required": ["id", "start_byte", "end_byte", "start_line", "end_line", "quote"],
+  "additionalProperties": false
+}

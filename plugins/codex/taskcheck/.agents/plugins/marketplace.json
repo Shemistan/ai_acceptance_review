@@ -1,0 +1,10 @@
+{
+  "name": "taskcheck-local",
+  "plugins": [
+    {
+      "name": "taskcheck",
+      "source": { "source": "local", "path": "./" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" }
+    }
+  ]
+}

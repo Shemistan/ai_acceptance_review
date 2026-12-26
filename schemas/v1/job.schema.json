@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:job",
+  "type": "object",
+  "properties": {
+    "model_isolation": {"enum": ["client_flags", "owner_profile", "clean_profile", "api"]},
+    "job_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+    "purpose": {"type": "string", "maxLength": 1048576},
+    "role_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+    "requested_profile": {"type": "string", "maxLength": 1048576},
+    "effective_profile": {"type": "string", "maxLength": 1048576},
+    "model": {"type": "string", "maxLength": 1048576},
+    "criterion_ids": {
+      "type": ["array", "null"],
+      "items": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+      "maxItems": 50000,
+      "uniqueItems": true
+    },
+    "subject_ids": {
+      "type": ["array", "null"],
+      "items": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+      "maxItems": 50000,
+      "uniqueItems": true
+    },
+    "depends_on": {"type": ["array", "null"], "items": {"type": "string", "maxLength": 1048576}, "maxItems": 50000},
+    "required": {"type": "boolean"},
+    "status": {"type": "string", "maxLength": 1048576},
+    "attempts": {"type": "integer"},
+    "tokens": {"type": "integer", "minimum": 0},
+    "estimated_cost_usd": {"type": "number", "minimum": 0},
+    "usage": {"type": "integer"},
+    "error": {"type": "string", "maxLength": 1048576}
+  },
+  "required": [
+    "job_id",
+    "purpose",
+    "role_id",
+    "requested_profile",
+    "effective_profile",
+    "model",
+    "criterion_ids",
+    "subject_ids",
+    "depends_on",
+    "required",
+    "status",
+    "attempts",
+    "usage",
+    "error"
+  ],
+  "additionalProperties": false
+}

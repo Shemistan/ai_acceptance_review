@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:project_policy",
+  "type": "object",
+  "properties": {
+    "version": {"type": "integer", "const": 1},
+    "policy_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "effect_type": {"type":"string","enum":["absence","membership","collection","value","size","presence","state_change","preservation"]},
+    "id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+          "when": {
+            "type": "object",
+            "properties": {
+              "service_ids": {
+                "type": "array",
+                "items": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+                "minItems": 1,
+                "maxItems": 50000,
+                "uniqueItems": true
+              },
+              "areas_any": {
+                "type": "array",
+                "items": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+                "minItems": 1,
+                "maxItems": 50000,
+                "uniqueItems": true
+              },
+              "work_types_any": {
+                "type": "array",
+                "items": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+                "minItems": 1,
+                "maxItems": 50000,
+                "uniqueItems": true
+              },
+              "paths_any": {
+                "type": "array",
+                "items": {"type": "string", "minLength": 1,"maxLength": 4096},
+                "minItems": 1,
+                "maxItems": 50000,
+                "uniqueItems": true,
+                "description": "Slash-separated path.Match patterns. ** matches zero or more whole components, including across directories. Match either side of renames."
+              },
+              "operation_ids_any": {
+                "type": "array",
+                "items": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+                "minItems": 1,
+                "maxItems": 50000,
+                "uniqueItems": true
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "required_roles": {
+            "type": "array",
+            "items": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+            "minItems": 0,
+            "maxItems": 50000,
+            "uniqueItems": true
+          },
+          "required_surfaces": {
+            "type": "array",
+            "items": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+            "minItems": 0,
+            "maxItems": 50000,
+            "uniqueItems": true
+          },
+          "evidence_required": {
+            "type": "array",
+            "items": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+            "minItems": 0,
+            "maxItems": 50000,
+            "uniqueItems": true
+          },
+          "required_checks": {
+            "type": "array",
+            "items": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+            "minItems": 0,
+            "maxItems": 50000,
+            "uniqueItems": true
+          },
+          "reason": {"type": "string", "minLength": 1,"maxLength": 4096}
+        },
+        "required": ["id", "when", "reason"],
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "maxItems": 50000,
+      "uniqueItems": true
+    }
+  },
+  "required": ["version", "policy_id", "rules"],
+  "additionalProperties": false
+}

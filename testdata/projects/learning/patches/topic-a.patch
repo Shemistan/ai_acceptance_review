@@ -1,0 +1,8 @@
+--- a/client/app.js
++++ b/client/app.js
+@@ -33,4 +33,5 @@
+   if (!response.ok) return
+   const attempt = await response.json()
++  if (attempt.passed) next.disabled = false
+   result.dataset.attempt = attempt.attempt
+   result.textContent = attempt.passed ? "Верно" : "Неверно"

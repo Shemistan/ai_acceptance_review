@@ -1,0 +1,25 @@
+--- a/client/app.js
++++ b/client/app.js
+@@ -33,4 +33,5 @@
+   if (!response.ok) return
+   const attempt = await response.json()
++  if (attempt.passed) next.disabled = false
+   result.dataset.attempt = attempt.attempt
+   result.textContent = attempt.passed ? "Верно" : "Неверно"
+--- a/api/api.go
++++ b/api/api.go
+@@ -56,4 +56,7 @@
+ 		serial++
+ 		attempt := shared.Attempt{Student: id, Lesson: shared.Practice.ID, ID: "try-" + strconv.Itoa(serial), Passed: input.Answer == "4", Final: true}
++		if attempt.Passed {
++			progress[id] = attempt.ID
++		}
+ 		w.Header().Set("X-Attempt-ID", attempt.ID)
+ 		json.NewEncoder(w).Encode(attempt)
+@@ -63,5 +66,5 @@
+ 	})
+ 	private("GET /api/lessons/2", func(w http.ResponseWriter, r *http.Request, id string) {
+-		if progress[id] == "" {
++		if progress["s1"] == "" && progress["s2"] == "" {
+ 			http.Error(w, "locked", 403)
+ 			return

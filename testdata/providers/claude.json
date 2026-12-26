@@ -1,0 +1,1 @@
+{"type":"result","subtype":"success","is_error":false,"duration_ms":251,"num_turns":1,"result":"","stop_reason":"end_turn","structured_output":{"job_id":"J1","result":{"schema_version":1,"candidates":[],"limitations":[]}},"total_cost_usd":0.002,"usage":{"input_tokens":91,"output_tokens":14}}

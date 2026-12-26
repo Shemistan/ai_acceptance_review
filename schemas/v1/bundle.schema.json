@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:bundle",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "subjects"],
+  "properties": {
+    "version": {"type": "integer", "const": 1},
+    "subjects": {
+      "type": "array", "minItems": 1, "maxItems": 128, "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "repo", "required"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+          "repo": {"type": "string", "minLength": 1, "maxLength": 4096},
+          "required": {"type": "boolean"},
+          "remote_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+          "pr": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+          "base": {"type": "string", "minLength": 1, "maxLength": 1024},
+          "head": {"type": "string", "minLength": 1, "maxLength": 1024}
+        },
+        "oneOf": [
+          {"required": ["base", "head"], "not": {"anyOf": [{"required": ["pr"]}, {"required": ["remote_id"]}]}},
+          {"required": ["pr", "remote_id"], "not": {"anyOf": [{"required": ["base"]}, {"required": ["head"]}]}}
+        ]
+      }
+    }
+  }
+}

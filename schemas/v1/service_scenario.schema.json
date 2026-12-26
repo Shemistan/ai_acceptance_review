@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:service_scenario",
+  "type": "object",
+  "properties": {
+    "scenario_id": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+    "subject_id": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+    "service_id": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+    "unit_ids": {
+      "type": "array",
+      "items": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+      "minItems": 1,
+      "maxItems": 1024,
+      "uniqueItems": true
+    },
+    "check_id": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+    "principal": {"type":"string","minLength":0,"maxLength":128},
+    "actors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "actor_id": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+          "role": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+          "fixture_subject": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"}
+        },
+        "required": ["actor_id","role","fixture_subject"],
+        "additionalProperties": false
+      },
+      "minItems": 0,
+      "maxItems": 1024
+    },
+    "sessions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "session_id": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+          "actor_ref": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+          "method": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"}
+        },
+        "required": ["session_id","actor_ref","method"],
+        "additionalProperties": false
+      },
+      "minItems": 0,
+      "maxItems": 1024
+    },
+    "fixture": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+    "actions": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_-]{0,127}$"},
+          {
+            "type": "object",
+            "properties": {
+              "requires": {"type":"array","items":{"type":"string"},"maxItems":1024,"uniqueItems":true},
+              "independent_of": {"type":"string","minLength":1},
+              "step_id": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_-]{0,127}$"},
+              "operation_id": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+              "actor_ref": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+              "session_ref": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+              "args": {
+                "type": "object",
+                "propertyNames": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "anyOf": [
+                        {"type":["string","boolean","number","null"],"maxLength":4096},
+                        {
+                          "type": "object",
+                          "properties": {"ref":{"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_-]{0,127}\\.[A-Za-z0-9_][A-Za-z0-9_-]{0,127}$"}},
+                          "required": ["ref"],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {"type":["string","boolean","number","null"],"maxLength":4096},
+                          {
+                            "type": "object",
+                            "properties": {"ref":{"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_-]{0,127}\\.[A-Za-z0-9_][A-Za-z0-9_-]{0,127}$"}},
+                            "required": ["ref"],
+                            "additionalProperties": false
+                          }
+                        ]
+                      },
+                      "minItems": 0,
+                      "maxItems": 50000
+                    }
+                  ]
+                },
+                "minProperties": 0,
+                "maxProperties": 512
+              }
+            },
+            "required": ["step_id","operation_id","args"],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 1024
+    },
+    "assertions": {"type":"array","items":{"$ref":"urn:taskcheck:v1:assertion"},"minItems":1,"maxItems":1024}
+  },
+  "required": [
+    "scenario_id",
+    "subject_id",
+    "service_id",
+    "unit_ids",
+    "check_id",
+    "principal",
+    "actors",
+    "sessions",
+    "fixture",
+    "actions",
+    "assertions"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:role",
+  "type": "object",
+  "description": "Built-in role IDs mapped to embedded Markdown files or unsupported.",
+  "propertyNames": {"pattern": "^[a-z][a-z0-9-]{0,127}$"},
+  "additionalProperties": {"type": "string", "minLength": 1, "maxLength": 4096},
+  "minProperties": 1,
+  "maxProperties": 128
+}

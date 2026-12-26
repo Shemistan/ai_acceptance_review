@@ -1,0 +1,2098 @@
+{
+  "recheck": {
+    "F-78c3573518f554a0": "fixed"
+  },
+  "role_templates": {
+    "architect": {
+      "version": 1,
+      "id": "architect",
+      "title": "Архитектор",
+      "signals": [
+        "dependency",
+        "service_boundary",
+        "protocol",
+        "transaction"
+      ],
+      "competencies": [
+        "architecture"
+      ],
+      "capabilities": [
+        "text"
+      ],
+      "check_ids": [],
+      "max_context_bytes": 96000,
+      "question": "Какой инвариант сохраняется при несовпадении версий или отказе между двумя операциями?",
+      "minimum_evidence": "Ссылка на контракт или ADR, затронутые потребители, последовательность отказа и наблюдаемое состояние после восстановления.",
+      "instructions": "# Архитектор\n\nПри изменении зависимостей, протоколов или границ транзакции проверь совместимость старых и новых участников. Покажи конкретный путь нарушения инварианта и возможность восстановления. Отдели предпочтения по структуре от требований проекта.",
+      "stage": "M3",
+      "template_sha256": "aeb0c1da58927439f3d585231480f174bd8579080b7c35c89a5d87095279a1c1"
+    },
+    "dba": {
+      "version": 1,
+      "id": "dba",
+      "title": "Администратор баз данных",
+      "signals": [
+        "migration",
+        "schema",
+        "index",
+        "query_plan",
+        "locking"
+      ],
+      "competencies": [
+        "migration",
+        "database"
+      ],
+      "capabilities": [
+        "text"
+      ],
+      "check_ids": [],
+      "max_context_bytes": 96000,
+      "question": "Сохранятся ли данные и совместимость с работающими версиями приложения при миграции и откате?",
+      "minimum_evidence": "Версия схемы, исходные данные, план запроса или шаги миграции, наблюдение блокировок и конечного состояния.",
+      "instructions": "# Администратор баз данных\n\nПри изменении схемы, индекса или запроса проверь порядок операций, блокировки и возможность отката. Сопоставь данные до и после на одноразовом стенде по доступным наблюдениям. Укажи, какие эффекты нельзя установить по одному тексту SQL.",
+      "stage": "M3",
+      "template_sha256": "3d6d84c8c1efbbb098072835432fdb7f86be2151ccee2cb89c9d07e1cb986eba"
+    },
+    "devils-advocate": {
+      "version": 1,
+      "id": "devils-advocate",
+      "title": "Критик допущений",
+      "signals": [
+        "high_risk",
+        "assumption",
+        "ambiguity",
+        "edge_case"
+      ],
+      "competencies": [
+        "counterexample"
+      ],
+      "capabilities": [
+        "text"
+      ],
+      "check_ids": [],
+      "max_context_bytes": 96000,
+      "question": "При каких допустимых исходных условиях ключевое допущение перестаёт выполняться?",
+      "minimum_evidence": "Проверяемое допущение, контрпример, условия его достижимости, способ воспроизведения и наблюдаемый эффект.",
+      "instructions": "# Критик допущений\n\nПри высоком риске или спорной трактовке выбери одно существенное допущение и проверь его на граничном случае. Отдели гипотезу от воспроизведённого дефекта. Если контрпример не найден, так и сообщи.",
+      "stage": "M3",
+      "template_sha256": "fd0b9024675dfaf52725ce1aca30a6c64b9647d3c73b8523351db22277b06996"
+    },
+    "devops-engineer": {
+      "version": 1,
+      "id": "devops-engineer",
+      "title": "Инженер DevOps",
+      "signals": [
+        "ci",
+        "cd",
+        "pipeline",
+        "build",
+        "image",
+        "deployment"
+      ],
+      "competencies": [
+        "ci",
+        "infra"
+      ],
+      "capabilities": [
+        "text"
+      ],
+      "check_ids": [],
+      "max_context_bytes": 96000,
+      "question": "При каких событиях и в какой последовательности выполняются сборка, проверки и выпуск артефакта?",
+      "minimum_evidence": "Ссылка на конфигурацию, входы сборки, условие перехода между стадиями и результат безопасной проверки.",
+      "instructions": "# Инженер DevOps\n\nПри изменении CI/CD, образа или развёртывания проверь воспроизводимость сборки и блокировку выпуска после ошибки. Используй предоставленную конфигурацию и результаты изолированной проверки. Не запускай развёртывание и не запрашивай секреты.",
+      "stage": "M3",
+      "template_sha256": "36f4ab7eaba1e7e27337ba62ef6f259c4d98121665d7adffcd3cb4d9b2c34130"
+    },
+    "mobile-developer": {
+      "version": 1,
+      "id": "mobile-developer",
+      "title": "Разработчик мобильных приложений",
+      "signals": [
+        "mobile",
+        "native",
+        "ios",
+        "android",
+        "lifecycle",
+        "permissions"
+      ],
+      "competencies": [
+        "mobile"
+      ],
+      "capabilities": [
+        "text"
+      ],
+      "check_ids": [],
+      "max_context_bytes": 96000,
+      "question": "Что произойдёт после отказа в разрешении, сворачивания приложения и восстановления процесса?",
+      "minimum_evidence": "Платформа, версия приложения, исходные разрешения, действие и наблюдение подходящего нативного исполнителя.",
+      "instructions": "# Разработчик мобильных приложений\n\nДля нативного клиента проследи обработку разрешений и смену состояний жизненного цикла. Укажи доступные устройства и версии платформы. Без нативного исполнителя отметь пробел в проверке поведения. Снимок браузера его не подтверждает.",
+      "stage": "M3",
+      "template_sha256": "d992c04b9a1f25d78c4172e03b05cdc51e66df055b6e64b93436a21678775105"
+    },
+    "performance-engineer": {
+      "version": 1,
+      "id": "performance-engineer",
+      "title": "Инженер по производительности",
+      "signals": [
+        "performance",
+        "latency",
+        "throughput",
+        "hot_path"
+      ],
+      "competencies": [
+        "performance"
+      ],
+      "capabilities": [
+        "text"
+      ],
+      "check_ids": [],
+      "max_context_bytes": 96000,
+      "question": "При какой нагрузке и с каким разбросом достигается числовая цель относительно базы?",
+      "minimum_evidence": "Порог из требования, профиль нагрузки, одинаковая среда, объём выборок и распределения измерений базы и кандидата.",
+      "instructions": "# Инженер по производительности\n\nДля горячего пути или задачи с числовой целью проверь сопоставимость выборок, прогрева и нагрузки. Укажи разброс и пределы вывода. Не экстраполируй единичный замер на рабочую нагрузку.",
+      "stage": "M3",
+      "template_sha256": "b6887cd44384eb733258707ea8df1fcd83d661549b0740ca55df2ee5f6a0a438"
+    },
+    "product-manager": {
+      "version": 1,
+      "id": "product-manager",
+      "title": "Менеджер продукта",
+      "signals": [
+        "user_journey",
+        "product_metric",
+        "conversion"
+      ],
+      "competencies": [
+        "product"
+      ],
+      "capabilities": [
+        "text"
+      ],
+      "check_ids": [],
+      "max_context_bytes": 96000,
+      "question": "Может ли пользователь пройти весь путь до цели и что изменится в соседних сценариях?",
+      "minimum_evidence": "Исходное состояние, шаги пользователя, наблюдаемый эффект и связь с условием или метрикой задачи.",
+      "instructions": "# Менеджер продукта\n\nПри изменении сценария или метрики проследи путь от точки входа до результата, включая возврат и повтор. Отдельно назови затронутые группы пользователей. Если целевое значение не задано, сформулируй вопрос владельцу продукта.",
+      "stage": "M3",
+      "template_sha256": "19cfe7ae8487bf22a8018895c06faceb7122ec90cbd905d013258e6af2adc1dd"
+    },
+    "sre": {
+      "version": 1,
+      "id": "sre",
+      "title": "Инженер по надёжности",
+      "signals": [
+        "queue",
+        "retry",
+        "timeout",
+        "outage",
+        "recovery",
+        "background"
+      ],
+      "competencies": [
+        "reliability",
+        "events",
+        "infra"
+      ],
+      "capabilities": [
+        "text"
+      ],
+      "check_ids": [],
+      "max_context_bytes": 96000,
+      "question": "Что останется после частичного отказа, остановки и повторной обработки запроса или сообщения?",
+      "minimum_evidence": "Точка отказа, граница сохранения, число попыток, наблюдаемая метрика и состояние после восстановления.",
+      "instructions": "# Инженер по надёжности\n\nДля фоновых задач, очередей и сетевых вызовов проверь таймауты, повторы и корректную остановку. Проследи сохранение результата при потере подтверждения. Выдели предположения, для проверки которых нет наблюдений.",
+      "stage": "M3",
+      "template_sha256": "24b8c8c04f074b72aea8341750cbc5faf73d13b73fa90146204b527b029fbcc4"
+    },
+    "technical-writer": {
+      "version": 1,
+      "id": "technical-writer",
+      "title": "Технический писатель",
+      "signals": [
+        "documentation",
+        "readme",
+        "public_api",
+        "cli",
+        "configuration"
+      ],
+      "competencies": [
+        "documentation"
+      ],
+      "capabilities": [
+        "text"
+      ],
+      "check_ids": [],
+      "max_context_bytes": 96000,
+      "question": "Сможет ли читатель воспроизвести пример с указанными параметрами и получить описанный результат?",
+      "minimum_evidence": "Фрагмент инструкции, версия интерфейса, предусловия и сопоставление ожидаемого вывода с фактическим.",
+      "instructions": "# Технический писатель\n\nПри изменении документации, публичного API, CLI или настроек сопоставь имена, значения по умолчанию и обработку ошибок с интерфейсом. Если пример требует запуска, запроси результат разрешённой проверки. Укажи пропущенные шаги.",
+      "stage": "M3",
+      "template_sha256": "b52ce1a049d2594dcd2303af2982e6f3107b9d717b5cee2de5b0d5c3841cd1a5"
+    }
+  },
+  "registry_digests": {
+    "contacts": "1e6b4f9665d3d9bad71bb6af004637c47b29f770473ee736b2d293cdb63ec51c"
+  },
+  "schema_version": 1,
+  "plan_id": "P-demo-000005",
+  "parent_plan_id": null,
+  "revision": 1,
+  "budget_id": "B-demo-000006",
+  "input_digest": "c5ba0fd9ef1c8d209517f94c990df7195f0d7fcdfdbeb9f72b40cfa28d949372",
+  "mode": "auto",
+  "review_type": "acceptance",
+  "simulation": true,
+  "evaluation": false,
+  "snapshot_id": "43312a5695817b681502ffe1bc72c46ce495254dd6e9f2186559ede3b169c785",
+  "subjects": [
+    {
+      "snapshot_id": "43312a5695817b681502ffe1bc72c46ce495254dd6e9f2186559ede3b169c785",
+      "scope": "branch",
+      "base_sha": "7021b0a956035bc68268998443c61d22fba4571468a53341f9489c9381ede34a",
+      "merge_base_sha": "7021b0a956035bc68268998443c61d22fba4571468a53341f9489c9381ede34a",
+      "head_sha": "3d5facd8a856a79d0ea28cc4c41e8737b0f75dec96dc16de2a0f2d3e24071e4d",
+      "files": [
+        {
+          "path": "README.md",
+          "mode": "100644",
+          "oid": "d5fb83b1755345a0c3dfabe4f1761996af79ace55793d70867ec10e978c1d22b",
+          "size": 696
+        },
+        {
+          "path": "card.go",
+          "mode": "100644",
+          "oid": "40ae9452d9ff2d83a9371e792da6b5da3aa5cb1cfe488b7c466af1cf0617cfb9",
+          "size": 1718
+        },
+        {
+          "path": "card_test.go",
+          "mode": "100644",
+          "oid": "d98b19bd00fd8cbc9676efa25bc4154f66406837d3656346ccf0ad8719398ec4",
+          "size": 437
+        },
+        {
+          "path": "export.go",
+          "mode": "100644",
+          "oid": "1329602456abc2d28cc8ed7e2fd1e6be1e9b6eee9db0f73be6f29f066e197592",
+          "size": 378
+        },
+        {
+          "path": "go.mod",
+          "mode": "100644",
+          "oid": "cb165e74eead7ce2fe3e96cda95f54834b8e36543369e27967f248e520bdb199",
+          "size": 39
+        },
+        {
+          "path": "main.go",
+          "mode": "100644",
+          "oid": "03fa14927e66f5bf9c9763ba177969dcc947c747cb9a302f2c7f70370c9718d5",
+          "size": 203
+        },
+        {
+          "path": "openapi.yaml",
+          "mode": "100644",
+          "oid": "a5721a136535186504c509b65282fcbe5b7e877d99575c9eebbb8122df9f4c13",
+          "size": 1477
+        }
+      ],
+      "changes": [
+        {
+          "status": "modified",
+          "path": "card.go"
+        },
+        {
+          "status": "modified",
+          "path": "card_test.go"
+        },
+        {
+          "status": "modified",
+          "path": "export.go"
+        }
+      ],
+      "outside": [
+        "README.md",
+        "card.go",
+        "card_test.go",
+        "export.go",
+        "go.mod",
+        "main.go",
+        "openapi.yaml"
+      ]
+    }
+  ],
+  "discovery": {
+    "schema_version": 1,
+    "snapshot_id": "43312a5695817b681502ffe1bc72c46ce495254dd6e9f2186559ede3b169c785",
+    "subject_id": "main",
+    "applications": [
+      "app-cdb4ee2aea69cc6a"
+    ],
+    "units": [
+      {
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "service_id": "app-cdb4ee2aea69cc6a",
+        "root": ".",
+        "stack": "go",
+        "manifest": "go.mod",
+        "kind": "service",
+        "name": "example.com/contacts"
+      }
+    ],
+    "dependencies": [],
+    "capabilities": [
+      "go.mod"
+    ],
+    "approved": [],
+    "executed": [],
+    "gaps": [],
+    "signals": [
+      {
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "kind": "package",
+        "name": "main",
+        "source": "card.go",
+        "line": 1,
+        "confidence": "declared"
+      },
+      {
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "kind": "import",
+        "name": "encoding/json",
+        "source": "card.go",
+        "line": 4,
+        "confidence": "declared"
+      },
+      {
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "kind": "import",
+        "name": "html/template",
+        "source": "card.go",
+        "line": 5,
+        "confidence": "declared"
+      },
+      {
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "kind": "import",
+        "name": "net/http",
+        "source": "card.go",
+        "line": 6,
+        "confidence": "declared"
+      },
+      {
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "kind": "type",
+        "name": "contact",
+        "source": "card.go",
+        "line": 9,
+        "confidence": "declared"
+      },
+      {
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "kind": "symbol",
+        "name": "role",
+        "source": "card.go",
+        "line": 22,
+        "confidence": "declared"
+      },
+      {
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "kind": "symbol",
+        "name": "handler",
+        "source": "card.go",
+        "line": 30,
+        "confidence": "declared"
+      },
+      {
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "kind": "call",
+        "name": "role",
+        "source": "card.go",
+        "line": 34,
+        "confidence": "inferred"
+      },
+      {
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "kind": "call",
+        "name": "role",
+        "source": "card.go",
+        "line": 40,
+        "confidence": "inferred"
+      },
+      {
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "kind": "call",
+        "name": "role",
+        "source": "card.go",
+        "line": 40,
+        "confidence": "inferred"
+      },
+      {
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "kind": "symbol",
+        "name": "card",
+        "source": "card.go",
+        "line": 48,
+        "confidence": "declared"
+      },
+      {
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "kind": "call",
+        "name": "role",
+        "source": "card.go",
+        "line": 53,
+        "confidence": "inferred"
+      },
+      {
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "kind": "package",
+        "name": "main",
+        "source": "card_test.go",
+        "line": 1,
+        "confidence": "declared"
+      },
+      {
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "kind": "import",
+        "name": "net/http/httptest",
+        "source": "card_test.go",
+        "line": 4,
+        "confidence": "declared"
+      },
+      {
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "kind": "import",
+        "name": "strings",
+        "source": "card_test.go",
+        "line": 5,
+        "confidence": "declared"
+      },
+      {
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "kind": "import",
+        "name": "testing",
+        "source": "card_test.go",
+        "line": 6,
+        "confidence": "declared"
+      },
+      {
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "kind": "test",
+        "name": "TestCard",
+        "source": "card_test.go",
+        "line": 9,
+        "confidence": "declared"
+      },
+      {
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "kind": "call",
+        "name": "handler",
+        "source": "card_test.go",
+        "line": 14,
+        "confidence": "inferred"
+      },
+      {
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "kind": "test_file",
+        "name": "card_test.go",
+        "source": "card_test.go",
+        "line": 1,
+        "confidence": "inferred"
+      },
+      {
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "kind": "package",
+        "name": "main",
+        "source": "export.go",
+        "line": 1,
+        "confidence": "declared"
+      },
+      {
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "kind": "import",
+        "name": "encoding/csv",
+        "source": "export.go",
+        "line": 4,
+        "confidence": "declared"
+      },
+      {
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "kind": "import",
+        "name": "net/http",
+        "source": "export.go",
+        "line": 5,
+        "confidence": "declared"
+      },
+      {
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "kind": "symbol",
+        "name": "export",
+        "source": "export.go",
+        "line": 8,
+        "confidence": "declared"
+      },
+      {
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "kind": "call",
+        "name": "role",
+        "source": "export.go",
+        "line": 13,
+        "confidence": "inferred"
+      },
+      {
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "kind": "package",
+        "name": "main",
+        "source": "main.go",
+        "line": 1,
+        "confidence": "declared"
+      },
+      {
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "kind": "import",
+        "name": "flag",
+        "source": "main.go",
+        "line": 4,
+        "confidence": "declared"
+      },
+      {
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "kind": "import",
+        "name": "log",
+        "source": "main.go",
+        "line": 5,
+        "confidence": "declared"
+      },
+      {
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "kind": "import",
+        "name": "net/http",
+        "source": "main.go",
+        "line": 6,
+        "confidence": "declared"
+      },
+      {
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "kind": "entry",
+        "name": "main",
+        "source": "main.go",
+        "line": 9,
+        "confidence": "declared"
+      },
+      {
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "kind": "call",
+        "name": "handler",
+        "source": "main.go",
+        "line": 12,
+        "confidence": "inferred"
+      }
+    ],
+    "interfaces": [
+      {
+        "service_id": "app-cdb4ee2aea69cc6a",
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "source": "card.go",
+        "line": 32,
+        "confidence": "inferred",
+        "handler": "anonymous",
+        "operation_id": "op-26d90bd8e84624af0b221512",
+        "method": "GET",
+        "path": "/me",
+        "pointer": "",
+        "security": []
+      },
+      {
+        "service_id": "app-cdb4ee2aea69cc6a",
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "source": "card.go",
+        "line": 36,
+        "confidence": "inferred",
+        "handler": "card",
+        "operation_id": "op-72d9e57699b5077936f029a1",
+        "method": "GET",
+        "path": "/contacts/{id}",
+        "pointer": "",
+        "security": []
+      },
+      {
+        "service_id": "app-cdb4ee2aea69cc6a",
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "source": "card.go",
+        "line": 37,
+        "confidence": "inferred",
+        "handler": "card",
+        "operation_id": "op-ea63f77bbb8c6356ed4cef6d",
+        "method": "GET",
+        "path": "/api/contacts/{id}",
+        "pointer": "",
+        "security": []
+      },
+      {
+        "service_id": "app-cdb4ee2aea69cc6a",
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "source": "card.go",
+        "line": 38,
+        "confidence": "inferred",
+        "handler": "export",
+        "operation_id": "op-7be2d88937c0fef2370fd922",
+        "method": "GET",
+        "path": "/contacts.csv",
+        "pointer": "",
+        "security": []
+      },
+      {
+        "service_id": "app-cdb4ee2aea69cc6a",
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "source": "openapi.yaml",
+        "confidence": "declared",
+        "operation_id": "contact",
+        "original_id": "contact",
+        "method": "GET",
+        "path": "/api/contacts/{id}",
+        "pointer": "#/paths/~1api~1contacts~1{id}/get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": [
+          {
+            "status": "200",
+            "media": "application/json",
+            "type": "object"
+          },
+          {
+            "status": "401"
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      {
+        "service_id": "app-cdb4ee2aea69cc6a",
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "source": "openapi.yaml",
+        "confidence": "declared",
+        "operation_id": "exportContacts",
+        "original_id": "exportContacts",
+        "method": "GET",
+        "path": "/contacts.csv",
+        "pointer": "#/paths/~1contacts.csv/get",
+        "responses": [
+          {
+            "status": "200",
+            "media": "text/csv",
+            "type": "string"
+          },
+          {
+            "status": "401"
+          },
+          {
+            "status": "403"
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      {
+        "service_id": "app-cdb4ee2aea69cc6a",
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "source": "openapi.yaml",
+        "confidence": "declared",
+        "operation_id": "card",
+        "original_id": "card",
+        "method": "GET",
+        "path": "/contacts/{id}",
+        "pointer": "#/paths/~1contacts~1{id}/get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": [
+          {
+            "status": "200",
+            "media": "text/html",
+            "type": "string"
+          },
+          {
+            "status": "401"
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      {
+        "service_id": "app-cdb4ee2aea69cc6a",
+        "unit_id": "app-cdb4ee2aea69cc6a-go",
+        "source": "openapi.yaml",
+        "confidence": "declared",
+        "operation_id": "identity",
+        "original_id": "identity",
+        "method": "GET",
+        "path": "/me",
+        "pointer": "#/paths/~1me/get",
+        "responses": [
+          {
+            "status": "200",
+            "media": "application/json",
+            "type": "object"
+          },
+          {
+            "status": "401"
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    ]
+  },
+  "authority": [
+    {
+      "id": "T1",
+      "digest": "6629519e5b73c39c87d596f382e6ab7244293ff77edf8b15e0f81f461c48d136",
+      "purpose": "target",
+      "authority": "approved_revision"
+    }
+  ],
+  "criteria": [
+    {
+      "effect_type": "absence",
+      "criterion_id": "AC-01",
+      "source": {
+        "id": "T1",
+        "start_byte": 0,
+        "end_byte": 245,
+        "start_line": 1,
+        "end_line": 1,
+        "quote": "APP-312. Пользователь viewer не имеет права получать исходный телефон клиента. Скрыть номер на странице карточки. Скрыть номер в CSV-выгрузке."
+      },
+      "precondition_sources": [],
+      "given": "viewer",
+      "when": "Открыть карточку и API",
+      "then": "Исходный номер недоступен в карточке и API",
+      "surfaces": [
+        "http_html",
+        "http_json"
+      ],
+      "evidence_required": [
+        "behavior"
+      ],
+      "mandatory": true,
+      "question": "",
+      "status": "passed"
+    },
+    {
+      "effect_type": "absence",
+      "criterion_id": "AC-02",
+      "source": {
+        "id": "T1",
+        "start_byte": 0,
+        "end_byte": 245,
+        "start_line": 1,
+        "end_line": 1,
+        "quote": "APP-312. Пользователь viewer не имеет права получать исходный телефон клиента. Скрыть номер на странице карточки. Скрыть номер в CSV-выгрузке."
+      },
+      "precondition_sources": [],
+      "given": "viewer",
+      "when": "Выгрузить CSV",
+      "then": "Исходный номер недоступен в CSV",
+      "surfaces": [
+        "http_csv"
+      ],
+      "evidence_required": [
+        "behavior"
+      ],
+      "mandatory": true,
+      "question": "",
+      "status": "passed"
+    }
+  ],
+  "requirements_audit": [
+    {
+      "source": {
+        "id": "T1",
+        "start_byte": 0,
+        "end_byte": 245,
+        "start_line": 1,
+        "end_line": 1,
+        "quote": "APP-312. Пользователь viewer не имеет права получать исходный телефон клиента. Скрыть номер на странице карточки. Скрыть номер в CSV-выгрузке."
+      },
+      "criterion_id": "AC-01",
+      "decision": "mapped",
+      "reason": ""
+    },
+    {
+      "source": {
+        "id": "T1",
+        "start_byte": 0,
+        "end_byte": 245,
+        "start_line": 1,
+        "end_line": 1,
+        "quote": "APP-312. Пользователь viewer не имеет права получать исходный телефон клиента. Скрыть номер на странице карточки. Скрыть номер в CSV-выгрузке."
+      },
+      "criterion_id": "AC-02",
+      "decision": "mapped",
+      "reason": ""
+    }
+  ],
+  "obligations": [
+    {
+      "obligation_id": "O-095bcac1747911dd",
+      "criterion_id": "AC-01",
+      "subject_id": "main",
+      "service_id": "contacts",
+      "entrypoint": "",
+      "principal": "viewer",
+      "surface": "http_html",
+      "preconditions": "viewer",
+      "action": "Открыть карточку и API",
+      "effect": "Исходный номер недоступен в карточке и API",
+      "evidence_required": [
+        "behavior"
+      ],
+      "required": true,
+      "assertion_ids": [
+        "html"
+      ],
+      "gap_ids": [],
+      "status": "passed"
+    },
+    {
+      "obligation_id": "O-c9a82b7aee3d16c6",
+      "criterion_id": "AC-01",
+      "subject_id": "main",
+      "service_id": "contacts",
+      "entrypoint": "",
+      "principal": "viewer",
+      "surface": "http_json",
+      "preconditions": "viewer",
+      "action": "Открыть карточку и API",
+      "effect": "Исходный номер недоступен в карточке и API",
+      "evidence_required": [
+        "behavior"
+      ],
+      "required": true,
+      "assertion_ids": [
+        "api"
+      ],
+      "gap_ids": [],
+      "status": "passed"
+    },
+    {
+      "obligation_id": "O-620db2a779b05a8d",
+      "criterion_id": "AC-02",
+      "subject_id": "main",
+      "service_id": "contacts",
+      "entrypoint": "",
+      "principal": "viewer",
+      "surface": "http_csv",
+      "preconditions": "viewer",
+      "action": "Выгрузить CSV",
+      "effect": "Исходный номер недоступен в CSV",
+      "evidence_required": [
+        "behavior"
+      ],
+      "required": true,
+      "assertion_ids": [
+        "export"
+      ],
+      "gap_ids": [],
+      "status": "passed"
+    },
+    {
+      "obligation_id": "O-ade0a3266fc1ae63",
+      "policy_id": "preserve-access",
+      "subject_id": "main",
+      "service_id": "contacts",
+      "entrypoint": "csv-authorized",
+      "principal": "",
+      "surface": "check",
+      "preconditions": "",
+      "action": "",
+      "effect": "Сохранён доступ сотрудника с разрешением",
+      "evidence_required": [
+        "behavior"
+      ],
+      "required": true,
+      "assertion_ids": [
+        "privileged"
+      ],
+      "gap_ids": [],
+      "status": "passed"
+    }
+  ],
+  "work_types": [
+    "feature"
+  ],
+  "areas": [
+    "api",
+    "authz"
+  ],
+  "profile_facts": {
+    "api": [
+      "AC-01 · api",
+      "AC-01@http_html",
+      "AC-01@http_json",
+      "AC-02 · csv",
+      "AC-02@http_csv",
+      "T1 · csv",
+      "card.go · GET /api/contacts/{id}",
+      "card.go · GET /contacts.csv",
+      "card.go · GET /contacts/{id}",
+      "card.go · GET /me",
+      "openapi.yaml · GET /api/contacts/{id} · application/json",
+      "openapi.yaml · GET /contacts.csv · text/csv",
+      "openapi.yaml · GET /me · application/json"
+    ],
+    "authz": [
+      "T1 · права"
+    ],
+    "feature": [
+      "AC-01 · открыть"
+    ]
+  },
+  "review_questions": [
+    {
+      "service_ids": [
+        "contacts"
+      ],
+      "question_id": "Q-backend-developer",
+      "obligation_ids": [
+        "O-095bcac1747911dd",
+        "O-620db2a779b05a8d",
+        "O-ade0a3266fc1ae63",
+        "O-c9a82b7aee3d16c6"
+      ],
+      "risk_ids": null,
+      "subject_id": "main",
+      "competency": "api",
+      "fact": "AC-01@http_html, AC-01@http_json, AC-02@http_csv, preserve-access@check",
+      "question": "Как вход и параметры влияют на ответ, сохранённое состояние и ошибки каждого связанного обработчика?",
+      "expected": "Точка входа и строки кода, входные данные, ответ или независимое чтение состояния.",
+      "required": true,
+      "reason": "api · AC-01 · api, AC-01@http_html, AC-01@http_json",
+      "risk": "medium",
+      "implementation": true,
+      "options": [
+        {
+          "role_id": "backend-developer",
+          "profiles": [
+            "solo"
+          ]
+        }
+      ]
+    },
+    {
+      "service_ids": [
+        "contacts"
+      ],
+      "question_id": "Q-business-analyst",
+      "obligation_ids": [
+        "O-095bcac1747911dd",
+        "O-620db2a779b05a8d",
+        "O-ade0a3266fc1ae63",
+        "O-c9a82b7aee3d16c6"
+      ],
+      "risk_ids": null,
+      "subject_id": "main",
+      "competency": "requirements",
+      "fact": "AC-01@http_html, AC-01@http_json, AC-02@http_csv, preserve-access@check",
+      "question": "Какие условия, исключения или роли пользователя потеряны при переходе от источника к сценарию?",
+      "expected": "Цитата с диапазоном, критерий и конкретное расхождение или вопрос к владельцу.",
+      "required": false,
+      "reason": "Критериев 2, вопросов владельцу 0",
+      "risk": "medium",
+      "options": [
+        {
+          "role_id": "business-analyst",
+          "profiles": [
+            "solo"
+          ]
+        }
+      ]
+    },
+    {
+      "service_ids": [
+        "contacts"
+      ],
+      "question_id": "Q-qa-engineer",
+      "obligation_ids": [
+        "O-095bcac1747911dd",
+        "O-620db2a779b05a8d",
+        "O-ade0a3266fc1ae63",
+        "O-c9a82b7aee3d16c6"
+      ],
+      "risk_ids": null,
+      "subject_id": "main",
+      "competency": "behavior",
+      "fact": "AC-01@http_html, AC-01@http_json, AC-02@http_csv, preserve-access@check",
+      "question": "Какие позитивные, негативные и граничные входы различают правильное и ошибочное поведение?",
+      "expected": "Воспроизводимые шаги, исходное состояние, ожидаемый и наблюдаемый результаты сравнения.",
+      "required": false,
+      "reason": "Проверка граничных условий поведения",
+      "risk": "medium",
+      "options": [
+        {
+          "role_id": "qa-engineer",
+          "profiles": [
+            "solo"
+          ]
+        }
+      ]
+    },
+    {
+      "service_ids": [
+        "contacts"
+      ],
+      "question_id": "Q-security-engineer",
+      "obligation_ids": [
+        "O-095bcac1747911dd",
+        "O-620db2a779b05a8d",
+        "O-ade0a3266fc1ae63",
+        "O-c9a82b7aee3d16c6"
+      ],
+      "risk_ids": null,
+      "subject_id": "main",
+      "competency": "authz",
+      "fact": "AC-01@http_html, AC-01@http_json, AC-02@http_csv, preserve-access@check",
+      "question": "Кто получает доступ к данным или действию через каждый путь и сохраняется ли изоляция пользователей?",
+      "expected": "Подтверждённый субъект, ресурс, разрешённый и запрещённый запросы и их результаты.",
+      "required": true,
+      "reason": "authz · T1 · права",
+      "risk": "high",
+      "options": [
+        {
+          "role_id": "security-engineer",
+          "profiles": [
+            "solo"
+          ]
+        }
+      ]
+    }
+  ],
+  "routing_decisions": [
+    {
+      "question_id": "Q-security-engineer",
+      "question_ids": [
+        "Q-security-engineer"
+      ],
+      "question": "Кто получает доступ к данным или действию через каждый путь и сохраняется ли изоляция пользователей?",
+      "fact": "AC-01@http_html, AC-01@http_json, AC-02@http_csv, preserve-access@check",
+      "origin": "model",
+      "obligation_ids": [
+        "O-095bcac1747911dd",
+        "O-620db2a779b05a8d",
+        "O-ade0a3266fc1ae63",
+        "O-c9a82b7aee3d16c6"
+      ],
+      "risk_ids": null,
+      "competency": "authz",
+      "role_id": "security-engineer",
+      "profile_id": "solo",
+      "criterion_ids": [
+        "AC-01",
+        "AC-02"
+      ],
+      "risk": "high",
+      "required": true,
+      "reason": "authz · T1 · права · authz · T1 · права",
+      "decision": "selected",
+      "scenario_ids": [
+        "card-viewer",
+        "csv-authorized",
+        "csv-viewer",
+        "go-tests"
+      ],
+      "evidence_required": [
+        "behavior"
+      ],
+      "limitations": [
+        "static_only"
+      ]
+    },
+    {
+      "question_id": "Q-backend-developer",
+      "question_ids": [
+        "Q-backend-developer"
+      ],
+      "question": "Как вход и параметры влияют на ответ, сохранённое состояние и ошибки каждого связанного обработчика?",
+      "fact": "AC-01@http_html, AC-01@http_json, AC-02@http_csv, preserve-access@check",
+      "origin": "model",
+      "obligation_ids": [
+        "O-095bcac1747911dd",
+        "O-620db2a779b05a8d",
+        "O-ade0a3266fc1ae63",
+        "O-c9a82b7aee3d16c6"
+      ],
+      "risk_ids": null,
+      "competency": "api",
+      "role_id": "backend-developer",
+      "profile_id": "solo",
+      "criterion_ids": [
+        "AC-01",
+        "AC-02"
+      ],
+      "risk": "medium",
+      "required": true,
+      "reason": "api · AC-01 · api, AC-01@http_html, AC-01@http_json · api · AC-01 · api, AC-01@http_html, AC-01@http_json",
+      "decision": "selected",
+      "scenario_ids": [
+        "card-viewer",
+        "csv-authorized",
+        "csv-viewer",
+        "go-tests"
+      ],
+      "evidence_required": [
+        "behavior",
+        "code"
+      ],
+      "limitations": [
+        "static_only"
+      ]
+    },
+    {
+      "question_id": "Q-business-analyst",
+      "question_ids": [
+        "Q-business-analyst"
+      ],
+      "question": "Какие условия, исключения или роли пользователя потеряны при переходе от источника к сценарию?",
+      "fact": "AC-01@http_html, AC-01@http_json, AC-02@http_csv, preserve-access@check",
+      "origin": "model",
+      "obligation_ids": [
+        "O-095bcac1747911dd",
+        "O-620db2a779b05a8d",
+        "O-ade0a3266fc1ae63",
+        "O-c9a82b7aee3d16c6"
+      ],
+      "risk_ids": null,
+      "competency": "requirements",
+      "role_id": "business-analyst",
+      "profile_id": "solo",
+      "criterion_ids": [
+        "AC-01",
+        "AC-02"
+      ],
+      "risk": "medium",
+      "required": false,
+      "reason": "Критериев 2, вопросов владельцу 0 · Критериев 2, вопросов владельцу 0",
+      "decision": "selected",
+      "scenario_ids": [
+        "card-viewer",
+        "csv-authorized",
+        "csv-viewer",
+        "go-tests"
+      ],
+      "evidence_required": [
+        "behavior"
+      ],
+      "limitations": [
+        "static_only"
+      ]
+    },
+    {
+      "question_id": "Q-qa-engineer",
+      "question_ids": [
+        "Q-qa-engineer"
+      ],
+      "question": "Какие позитивные, негативные и граничные входы различают правильное и ошибочное поведение?",
+      "fact": "AC-01@http_html, AC-01@http_json, AC-02@http_csv, preserve-access@check",
+      "origin": "model",
+      "obligation_ids": [
+        "O-095bcac1747911dd",
+        "O-620db2a779b05a8d",
+        "O-ade0a3266fc1ae63",
+        "O-c9a82b7aee3d16c6"
+      ],
+      "risk_ids": null,
+      "competency": "behavior",
+      "role_id": "qa-engineer",
+      "profile_id": "solo",
+      "criterion_ids": [
+        "AC-01",
+        "AC-02"
+      ],
+      "risk": "medium",
+      "required": false,
+      "reason": "Проверка граничных условий поведения · Проверка граничных условий поведения",
+      "decision": "selected",
+      "scenario_ids": [
+        "card-viewer",
+        "csv-authorized",
+        "csv-viewer",
+        "go-tests"
+      ],
+      "evidence_required": [
+        "behavior"
+      ],
+      "limitations": [
+        "static_only"
+      ]
+    }
+  ],
+  "risks": null,
+  "roles": [
+    "backend-developer",
+    "business-analyst",
+    "qa-engineer",
+    "security-engineer"
+  ],
+  "assignments": [
+    {
+      "question_id": "Q-security-engineer",
+      "question_ids": [
+        "Q-security-engineer"
+      ],
+      "question": "Кто получает доступ к данным или действию через каждый путь и сохраняется ли изоляция пользователей?",
+      "fact": "AC-01@http_html, AC-01@http_json, AC-02@http_csv, preserve-access@check",
+      "origin": "model",
+      "obligation_ids": [
+        "O-095bcac1747911dd",
+        "O-620db2a779b05a8d",
+        "O-ade0a3266fc1ae63",
+        "O-c9a82b7aee3d16c6"
+      ],
+      "risk_ids": null,
+      "competency": "authz",
+      "role_id": "security-engineer",
+      "profile_id": "solo",
+      "criterion_ids": [
+        "AC-01",
+        "AC-02"
+      ],
+      "risk": "high",
+      "required": true,
+      "reason": "authz · T1 · права · authz · T1 · права",
+      "decision": "selected",
+      "scenario_ids": [
+        "card-viewer",
+        "csv-authorized",
+        "csv-viewer",
+        "go-tests"
+      ],
+      "evidence_required": [
+        "behavior"
+      ],
+      "limitations": []
+    },
+    {
+      "question_id": "Q-backend-developer",
+      "question_ids": [
+        "Q-backend-developer"
+      ],
+      "question": "Как вход и параметры влияют на ответ, сохранённое состояние и ошибки каждого связанного обработчика?",
+      "fact": "AC-01@http_html, AC-01@http_json, AC-02@http_csv, preserve-access@check",
+      "origin": "model",
+      "obligation_ids": [
+        "O-095bcac1747911dd",
+        "O-620db2a779b05a8d",
+        "O-ade0a3266fc1ae63",
+        "O-c9a82b7aee3d16c6"
+      ],
+      "risk_ids": null,
+      "competency": "api",
+      "role_id": "backend-developer",
+      "profile_id": "solo",
+      "criterion_ids": [
+        "AC-01",
+        "AC-02"
+      ],
+      "risk": "medium",
+      "required": true,
+      "reason": "api · AC-01 · api, AC-01@http_html, AC-01@http_json · api · AC-01 · api, AC-01@http_html, AC-01@http_json",
+      "decision": "selected",
+      "scenario_ids": [
+        "card-viewer",
+        "csv-authorized",
+        "csv-viewer",
+        "go-tests"
+      ],
+      "evidence_required": [
+        "behavior",
+        "code"
+      ],
+      "limitations": []
+    },
+    {
+      "question_id": "Q-business-analyst",
+      "question_ids": [
+        "Q-business-analyst"
+      ],
+      "question": "Какие условия, исключения или роли пользователя потеряны при переходе от источника к сценарию?",
+      "fact": "AC-01@http_html, AC-01@http_json, AC-02@http_csv, preserve-access@check",
+      "origin": "model",
+      "obligation_ids": [
+        "O-095bcac1747911dd",
+        "O-620db2a779b05a8d",
+        "O-ade0a3266fc1ae63",
+        "O-c9a82b7aee3d16c6"
+      ],
+      "risk_ids": null,
+      "competency": "requirements",
+      "role_id": "business-analyst",
+      "profile_id": "solo",
+      "criterion_ids": [
+        "AC-01",
+        "AC-02"
+      ],
+      "risk": "medium",
+      "required": false,
+      "reason": "Критериев 2, вопросов владельцу 0 · Критериев 2, вопросов владельцу 0",
+      "decision": "selected",
+      "scenario_ids": [
+        "card-viewer",
+        "csv-authorized",
+        "csv-viewer",
+        "go-tests"
+      ],
+      "evidence_required": [
+        "behavior"
+      ],
+      "limitations": []
+    },
+    {
+      "question_id": "Q-qa-engineer",
+      "question_ids": [
+        "Q-qa-engineer"
+      ],
+      "question": "Какие позитивные, негативные и граничные входы различают правильное и ошибочное поведение?",
+      "fact": "AC-01@http_html, AC-01@http_json, AC-02@http_csv, preserve-access@check",
+      "origin": "model",
+      "obligation_ids": [
+        "O-095bcac1747911dd",
+        "O-620db2a779b05a8d",
+        "O-ade0a3266fc1ae63",
+        "O-c9a82b7aee3d16c6"
+      ],
+      "risk_ids": null,
+      "competency": "behavior",
+      "role_id": "qa-engineer",
+      "profile_id": "solo",
+      "criterion_ids": [
+        "AC-01",
+        "AC-02"
+      ],
+      "risk": "medium",
+      "required": false,
+      "reason": "Проверка граничных условий поведения · Проверка граничных условий поведения",
+      "decision": "selected",
+      "scenario_ids": [
+        "card-viewer",
+        "csv-authorized",
+        "csv-viewer",
+        "go-tests"
+      ],
+      "evidence_required": [
+        "behavior"
+      ],
+      "limitations": []
+    }
+  ],
+  "checks": [
+    "card-viewer",
+    "csv-authorized",
+    "csv-viewer",
+    "go-tests"
+  ],
+  "scenarios": [
+    {
+      "script": {
+        "scenario_id": "card-viewer",
+        "subject_id": "main",
+        "service_id": "contacts",
+        "unit_ids": [
+          "app"
+        ],
+        "check_id": "card-viewer",
+        "principal": "viewer",
+        "actors": [],
+        "sessions": [],
+        "fixture": "synthetic",
+        "actions": [
+          {
+            "step_id": "html",
+            "operation_id": "html",
+            "args": {}
+          },
+          {
+            "step_id": "api",
+            "operation_id": "api",
+            "args": {}
+          }
+        ],
+        "assertions": [
+          {
+            "assertion_id": "html",
+            "obligation_id": "O-095bcac1747911dd",
+            "criterion_id": "AC-01",
+            "actor_ref": "",
+            "session_ref": "",
+            "surface": "http_html",
+            "preconditions": [],
+            "actual": {
+              "ref": "html.value"
+            },
+            "expected": "$fixture",
+            "comparator": "phone_digits_v1",
+            "comparator_version": 1,
+            "source_refs": [
+              "T1"
+            ]
+          },
+          {
+            "assertion_id": "api",
+            "obligation_id": "O-c9a82b7aee3d16c6",
+            "criterion_id": "AC-01",
+            "actor_ref": "",
+            "session_ref": "",
+            "surface": "http_json",
+            "preconditions": [],
+            "actual": {
+              "ref": "api.value"
+            },
+            "expected": "$fixture",
+            "comparator": "phone_digits_v1",
+            "comparator_version": 1,
+            "source_refs": [
+              "T1"
+            ]
+          }
+        ]
+      },
+      "scenario_id": "card-viewer",
+      "check_id": "card-viewer",
+      "criterion_ids": [
+        "AC-01"
+      ],
+      "subject_id": "main"
+    },
+    {
+      "script": {
+        "scenario_id": "csv-authorized",
+        "subject_id": "main",
+        "service_id": "contacts",
+        "unit_ids": [
+          "app"
+        ],
+        "check_id": "csv-authorized",
+        "principal": "authorized",
+        "actors": [],
+        "sessions": [],
+        "fixture": "synthetic",
+        "actions": [
+          {
+            "step_id": "privileged",
+            "operation_id": "privileged",
+            "args": {}
+          }
+        ],
+        "assertions": [
+          {
+            "assertion_id": "privileged",
+            "obligation_id": "O-ade0a3266fc1ae63",
+            "policy_id": "preserve-access",
+            "actor_ref": "",
+            "session_ref": "",
+            "surface": "http_csv",
+            "preconditions": [],
+            "actual": {
+              "ref": "privileged.value"
+            },
+            "expected": "$fixture",
+            "comparator": "phone_digits_v1",
+            "comparator_version": 1,
+            "source_refs": [
+              "preserve-access"
+            ]
+          }
+        ]
+      },
+      "scenario_id": "csv-authorized",
+      "check_id": "csv-authorized",
+      "criterion_ids": [],
+      "subject_id": "main"
+    },
+    {
+      "script": {
+        "scenario_id": "csv-viewer",
+        "subject_id": "main",
+        "service_id": "contacts",
+        "unit_ids": [
+          "app"
+        ],
+        "check_id": "csv-viewer",
+        "principal": "viewer",
+        "actors": [],
+        "sessions": [],
+        "fixture": "synthetic",
+        "actions": [
+          {
+            "step_id": "export",
+            "operation_id": "export",
+            "args": {}
+          }
+        ],
+        "assertions": [
+          {
+            "assertion_id": "export",
+            "obligation_id": "O-620db2a779b05a8d",
+            "criterion_id": "AC-02",
+            "actor_ref": "",
+            "session_ref": "",
+            "surface": "http_csv",
+            "preconditions": [],
+            "actual": {
+              "ref": "export.value"
+            },
+            "expected": "$fixture",
+            "comparator": "phone_digits_v1",
+            "comparator_version": 1,
+            "source_refs": [
+              "T1"
+            ]
+          }
+        ]
+      },
+      "scenario_id": "csv-viewer",
+      "check_id": "csv-viewer",
+      "criterion_ids": [
+        "AC-02"
+      ],
+      "subject_id": "main"
+    },
+    {
+      "scenario_id": "go-tests",
+      "check_id": "go-tests",
+      "criterion_ids": [
+        "AC-01"
+      ],
+      "subject_id": "main"
+    }
+  ],
+  "questions": null,
+  "gaps": [],
+  "limits": {
+    "parallel": 1,
+    "max_calls": 12,
+    "run_timeout": "20m",
+    "job_timeout": "4m",
+    "max_retries": 1,
+    "max_input_bytes_per_call": 96000,
+    "max_output_bytes_per_call": 1048576,
+    "max_cost_usd": null,
+    "cost_policy": "observe"
+  },
+  "estimated_usage": {
+    "max_calls": 12,
+    "calls": 3,
+    "remaining_calls": 9,
+    "planned_calls": 4,
+    "checks_run": 0,
+    "cost_usd": null,
+    "tokens": null
+  },
+  "run_id": "R-demo-000008",
+  "request_id": "demo-000007",
+  "parent_run_id": "R-demo-000004",
+  "execution": "replay",
+  "state": "finished",
+  "started_at": "2026-12-23T00:00:00Z",
+  "finished_at": "2026-12-23T00:00:00Z",
+  "verdict": "accepted",
+  "exit_code": 0,
+  "original_exit": 0,
+  "complete": true,
+  "stale": false,
+  "freshness": "current",
+  "discovery_ref": "discovery.json",
+  "observations": [
+    {
+      "scenario_id": "card-viewer",
+      "assertion_id": "html",
+      "attempt_id": "attempt-1",
+      "comparator": "phone_digits_v1",
+      "expected": "absent",
+      "actual": {
+        "status": 200,
+        "media_type": "text/html",
+        "present": true,
+        "null": false,
+        "count": 0,
+        "phone_found": false,
+        "target_found": true
+      },
+      "environment": {
+        "isolation": "double",
+        "execution": "replay",
+        "isolation_degraded": false,
+        "browser": {
+          "binary": "",
+          "version": ""
+        },
+        "viewport": {
+          "width": 0,
+          "height": 0
+        },
+        "dpr": 0,
+        "locale": "",
+        "timezone": "",
+        "theme": "",
+        "build_location": "host",
+        "image_digest": "sha256:f0b9169f72cdcbda2ad1b703d41055edee37083d8222eac975ae6685a3e0e8c2",
+        "toolchain": "go1.27.5"
+      },
+      "obligation_id": "O-095bcac1747911dd",
+      "snapshot_id": "43312a5695817b681502ffe1bc72c46ce495254dd6e9f2186559ede3b169c785",
+      "subject_id": "main",
+      "sample": "candidate",
+      "result": "satisfied",
+      "evidence_ids": [
+        "E-e4e4458a36001f52ea1c5874fb269b4781ee63c9c7a8562a2b7070203e2359f9"
+      ],
+      "kind": "behavior",
+      "verified": true
+    },
+    {
+      "scenario_id": "card-viewer",
+      "assertion_id": "api",
+      "attempt_id": "attempt-1",
+      "comparator": "phone_digits_v1",
+      "expected": "absent",
+      "actual": {
+        "status": 200,
+        "media_type": "application/json",
+        "present": true,
+        "null": false,
+        "count": 0,
+        "phone_found": false,
+        "target_found": true
+      },
+      "environment": {
+        "isolation": "double",
+        "execution": "replay",
+        "isolation_degraded": false,
+        "browser": {
+          "binary": "",
+          "version": ""
+        },
+        "viewport": {
+          "width": 0,
+          "height": 0
+        },
+        "dpr": 0,
+        "locale": "",
+        "timezone": "",
+        "theme": "",
+        "build_location": "host",
+        "image_digest": "sha256:f0b9169f72cdcbda2ad1b703d41055edee37083d8222eac975ae6685a3e0e8c2",
+        "toolchain": "go1.27.5"
+      },
+      "obligation_id": "O-c9a82b7aee3d16c6",
+      "snapshot_id": "43312a5695817b681502ffe1bc72c46ce495254dd6e9f2186559ede3b169c785",
+      "subject_id": "main",
+      "sample": "candidate",
+      "result": "satisfied",
+      "evidence_ids": [
+        "E-a89be9ead940c7e8544a07932948d5f0ab4be6a013586f02c296f0d2cc23ab00"
+      ],
+      "kind": "behavior",
+      "verified": true
+    },
+    {
+      "scenario_id": "csv-authorized",
+      "assertion_id": "privileged",
+      "attempt_id": "attempt-2",
+      "comparator": "phone_digits_v1",
+      "expected": "present",
+      "actual": {
+        "status": 200,
+        "media_type": "text/csv",
+        "present": true,
+        "null": false,
+        "count": 0,
+        "phone_found": true,
+        "target_found": true
+      },
+      "environment": {
+        "isolation": "double",
+        "execution": "replay",
+        "isolation_degraded": false,
+        "browser": {
+          "binary": "",
+          "version": ""
+        },
+        "viewport": {
+          "width": 0,
+          "height": 0
+        },
+        "dpr": 0,
+        "locale": "",
+        "timezone": "",
+        "theme": "",
+        "build_location": "host",
+        "image_digest": "sha256:f0b9169f72cdcbda2ad1b703d41055edee37083d8222eac975ae6685a3e0e8c2",
+        "toolchain": "go1.27.5"
+      },
+      "obligation_id": "O-ade0a3266fc1ae63",
+      "snapshot_id": "43312a5695817b681502ffe1bc72c46ce495254dd6e9f2186559ede3b169c785",
+      "subject_id": "main",
+      "sample": "candidate",
+      "result": "satisfied",
+      "evidence_ids": [
+        "E-b3f3e0fe54ce07191359db1782250ee4e300b666798c76fad1cf1a564a2c5e2b"
+      ],
+      "kind": "behavior",
+      "verified": true
+    },
+    {
+      "scenario_id": "csv-viewer",
+      "assertion_id": "export",
+      "attempt_id": "attempt-3",
+      "comparator": "phone_digits_v1",
+      "expected": "absent",
+      "actual": {
+        "status": 200,
+        "media_type": "text/csv",
+        "present": true,
+        "null": false,
+        "count": 2,
+        "phone_found": true,
+        "target_found": true
+      },
+      "environment": {
+        "isolation": "double",
+        "execution": "replay",
+        "isolation_degraded": false,
+        "browser": {
+          "binary": "",
+          "version": ""
+        },
+        "viewport": {
+          "width": 0,
+          "height": 0
+        },
+        "dpr": 0,
+        "locale": "",
+        "timezone": "",
+        "theme": "",
+        "build_location": "host",
+        "image_digest": "sha256:13b727c927b1303eca81c517bed4c34e099511a4995ccfe429ac9f4a548ee850",
+        "toolchain": "go1.27.5"
+      },
+      "reason_code": "product_mismatch",
+      "obligation_id": "O-620db2a779b05a8d",
+      "snapshot_id": "7064f94cf7822cbe5a38697391d69e2da2ae32d44e204e510b1df6cec5267f97",
+      "subject_id": "main",
+      "sample": "control",
+      "result": "violated",
+      "evidence_ids": [
+        "E-0200ec285fea1c75e944b56f73d985c813f155b975e1122bae9f4f03c4d6cd3f"
+      ],
+      "kind": "behavior",
+      "verified": false
+    },
+    {
+      "scenario_id": "csv-viewer",
+      "assertion_id": "export",
+      "attempt_id": "attempt-4",
+      "comparator": "phone_digits_v1",
+      "expected": "absent",
+      "actual": {
+        "status": 200,
+        "media_type": "text/csv",
+        "present": true,
+        "null": false,
+        "count": 2,
+        "phone_found": false,
+        "target_found": true
+      },
+      "environment": {
+        "isolation": "double",
+        "execution": "replay",
+        "isolation_degraded": false,
+        "browser": {
+          "binary": "",
+          "version": ""
+        },
+        "viewport": {
+          "width": 0,
+          "height": 0
+        },
+        "dpr": 0,
+        "locale": "",
+        "timezone": "",
+        "theme": "",
+        "build_location": "host",
+        "image_digest": "sha256:f0b9169f72cdcbda2ad1b703d41055edee37083d8222eac975ae6685a3e0e8c2",
+        "toolchain": "go1.27.5"
+      },
+      "obligation_id": "O-620db2a779b05a8d",
+      "snapshot_id": "43312a5695817b681502ffe1bc72c46ce495254dd6e9f2186559ede3b169c785",
+      "subject_id": "main",
+      "sample": "candidate",
+      "result": "satisfied",
+      "evidence_ids": [
+        "E-21e8180084ebf73b542d4d0ff2f3a752481f15bd16f485092b6f676f3b8ad346"
+      ],
+      "kind": "behavior",
+      "verified": true
+    },
+    {
+      "scenario_id": "go-tests",
+      "assertion_id": "executed",
+      "attempt_id": "attempt-5",
+      "comparator": "test_pass_v1",
+      "expected": "fresh pass",
+      "actual": {
+        "test_digest": "b7f9d7e7655cf6853842633cac379fcf0b9db9f950d8e8214b6d6c3067a1b979",
+        "present": false,
+        "null": false,
+        "count": 1,
+        "package": ".",
+        "exit": 0,
+        "tests": [
+          {
+            "name": "TestCard",
+            "status": "pass"
+          }
+        ]
+      },
+      "environment": {
+        "isolation": "double",
+        "execution": "replay",
+        "isolation_degraded": false,
+        "browser": {
+          "binary": "",
+          "version": ""
+        },
+        "viewport": {
+          "width": 0,
+          "height": 0
+        },
+        "dpr": 0,
+        "locale": "",
+        "timezone": "",
+        "theme": "",
+        "build_location": "host",
+        "image_digest": "sha256:f0b9169f72cdcbda2ad1b703d41055edee37083d8222eac975ae6685a3e0e8c2",
+        "toolchain": "go1.27.5"
+      },
+      "reason_code": "sensitivity_unverified",
+      "obligation_id": "O-095bcac1747911dd",
+      "snapshot_id": "43312a5695817b681502ffe1bc72c46ce495254dd6e9f2186559ede3b169c785",
+      "subject_id": "main",
+      "sample": "candidate",
+      "result": "not_observed",
+      "evidence_ids": [
+        "E-6c27ea405c3f669365ba5838cbc658676933f8a0126c834ac482ca274e0e5218"
+      ],
+      "kind": "measurement",
+      "verified": false
+    }
+  ],
+  "evidence": [
+    "E-e4e4458a36001f52ea1c5874fb269b4781ee63c9c7a8562a2b7070203e2359f9",
+    "E-a89be9ead940c7e8544a07932948d5f0ab4be6a013586f02c296f0d2cc23ab00",
+    "E-b3f3e0fe54ce07191359db1782250ee4e300b666798c76fad1cf1a564a2c5e2b",
+    "E-0200ec285fea1c75e944b56f73d985c813f155b975e1122bae9f4f03c4d6cd3f",
+    "E-21e8180084ebf73b542d4d0ff2f3a752481f15bd16f485092b6f676f3b8ad346",
+    "E-6c27ea405c3f669365ba5838cbc658676933f8a0126c834ac482ca274e0e5218"
+  ],
+  "coverage": {
+    "applicable": 2,
+    "by_status": {
+      "passed": 2
+    },
+    "passed_ratio": 1,
+    "completed_jobs": 2,
+    "required_jobs": 2,
+    "fragments": 2,
+    "unresolved_fragments": 0,
+    "skipped_scenarios": 0
+  },
+  "findings": [],
+  "jobs": [
+    {
+      "job_id": "audit-1",
+      "purpose": "audit",
+      "role_id": "requirements-auditor",
+      "requested_profile": "solo",
+      "effective_profile": "solo",
+      "model": "recording",
+      "criterion_ids": null,
+      "subject_ids": [
+        "main"
+      ],
+      "depends_on": [
+        "extract-1"
+      ],
+      "required": true,
+      "status": "succeeded",
+      "attempts": 1,
+      "usage": 1,
+      "error": ""
+    },
+    {
+      "job_id": "extract-1",
+      "purpose": "extract",
+      "role_id": "requirements-extractor",
+      "requested_profile": "solo",
+      "effective_profile": "solo",
+      "model": "recording",
+      "criterion_ids": null,
+      "subject_ids": [
+        "main"
+      ],
+      "depends_on": null,
+      "required": true,
+      "status": "succeeded",
+      "attempts": 1,
+      "usage": 1,
+      "error": ""
+    },
+    {
+      "job_id": "plan-1",
+      "purpose": "plan",
+      "role_id": "planner",
+      "requested_profile": "solo",
+      "effective_profile": "solo",
+      "model": "recording",
+      "criterion_ids": null,
+      "subject_ids": [
+        "main"
+      ],
+      "depends_on": [
+        "audit-1"
+      ],
+      "required": true,
+      "status": "succeeded",
+      "attempts": 1,
+      "usage": 1,
+      "error": ""
+    },
+    {
+      "job_id": "review-backend-developer",
+      "purpose": "review",
+      "role_id": "backend-developer",
+      "requested_profile": "solo",
+      "effective_profile": "solo",
+      "model": "recording",
+      "criterion_ids": [
+        "AC-01",
+        "AC-02"
+      ],
+      "subject_ids": [
+        "main"
+      ],
+      "depends_on": [
+        "plan-P-demo-000005"
+      ],
+      "required": true,
+      "status": "succeeded",
+      "attempts": 1,
+      "usage": 1,
+      "error": ""
+    },
+    {
+      "job_id": "review-business-analyst",
+      "purpose": "review",
+      "role_id": "business-analyst",
+      "requested_profile": "solo",
+      "effective_profile": "solo",
+      "model": "recording",
+      "criterion_ids": [
+        "AC-01",
+        "AC-02"
+      ],
+      "subject_ids": [
+        "main"
+      ],
+      "depends_on": [
+        "plan-P-demo-000005"
+      ],
+      "required": false,
+      "status": "succeeded",
+      "attempts": 1,
+      "usage": 1,
+      "error": ""
+    },
+    {
+      "job_id": "review-qa-engineer",
+      "purpose": "review",
+      "role_id": "qa-engineer",
+      "requested_profile": "solo",
+      "effective_profile": "solo",
+      "model": "recording",
+      "criterion_ids": [
+        "AC-01",
+        "AC-02"
+      ],
+      "subject_ids": [
+        "main"
+      ],
+      "depends_on": [
+        "plan-P-demo-000005"
+      ],
+      "required": false,
+      "status": "succeeded",
+      "attempts": 1,
+      "usage": 1,
+      "error": ""
+    },
+    {
+      "job_id": "review-security-engineer",
+      "purpose": "review",
+      "role_id": "security-engineer",
+      "requested_profile": "solo",
+      "effective_profile": "solo",
+      "model": "recording",
+      "criterion_ids": [
+        "AC-01",
+        "AC-02"
+      ],
+      "subject_ids": [
+        "main"
+      ],
+      "depends_on": [
+        "plan-P-demo-000005"
+      ],
+      "required": true,
+      "status": "succeeded",
+      "attempts": 1,
+      "usage": 1,
+      "error": ""
+    }
+  ],
+  "usage": {
+    "max_calls": 12,
+    "calls": 7,
+    "remaining_calls": 5,
+    "planned_calls": 0,
+    "checks_run": 4,
+    "cost_usd": null,
+    "tokens": null
+  },
+  "limitations": [
+    "Полный повтор без переноса доказательств."
+  ],
+  "next_actions": null
+}

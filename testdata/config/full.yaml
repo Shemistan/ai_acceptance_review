@@ -1,0 +1,71 @@
+version: 1
+language: ru
+profiles:
+  lead:
+    adapter: claude-code
+    model: default
+    auth: cli
+    capabilities: [text, structured]
+    max_parallel: 1
+  analyst:
+    adapter: claude-code
+    model: default
+    auth: cli
+    capabilities: [text, structured]
+    max_parallel: 2
+  coder:
+    adapter: codex-cli
+    model: default
+    auth: cli
+    capabilities: [text, structured]
+    max_parallel: 2
+orchestration:
+  orchestrator: lead
+  extractor: analyst
+  auditor: coder
+  reviewers: [coder, analyst]
+  mode: hybrid
+  manual:
+    business-analyst: [analyst]
+    senior-developer: [coder]
+    qa-engineer: [coder, analyst]
+  manual_default: []
+  hybrid:
+    duplicate_from: high
+    distinct_profiles: 2
+    require_distinct_families: false
+  fallback: []
+  max_dynamic_roles: 2
+  max_extra_rounds: 1
+limits:
+  parallel: 3
+  max_calls: 24
+  run_timeout: 20m
+  job_timeout: 4m
+  max_retries: 1
+  max_input_bytes_per_call: 96000
+  max_output_bytes_per_call: 1048576
+  max_cost_usd: null
+  cost_policy: observe
+checks:
+  mode: "off"
+  allowed: []
+  generated_tests: false
+  mutations: false
+privacy:
+  allowed_profiles: [lead, analyst, coder]
+  exclude: [".env*", "**/.env*", "**/*.pem", "**/*.key", "**/secrets/**"]
+  save_raw_responses: false
+  host_output: summary
+  models: allowed_profiles
+  network: allowlist
+  remote_sources: []
+  retention_days: 14
+requirements:
+  source_policy: approved_only
+memory:
+  enabled: true
+  auto_promote: false
+verdict:
+  block_severities: [critical, high]
+  require_all_mandatory: true

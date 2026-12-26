@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:review_result",
+  "type": "object",
+  "properties": {
+    "schema_version": {"type": "integer", "const": 1},
+    "candidates": {"type": "array", "items": {"$ref": "urn:taskcheck:v1:candidate"}, "maxItems": 50000},
+    "limitations": {"type": "array", "items": {"type": "string", "maxLength": 1048576}, "maxItems": 50000}
+  },
+  "required": ["schema_version", "candidates", "limitations"],
+  "additionalProperties": false
+}

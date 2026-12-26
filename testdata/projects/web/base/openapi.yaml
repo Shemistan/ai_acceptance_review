@@ -1,0 +1,39 @@
+openapi: 3.0.3
+info: {title: web, version: '1'}
+paths:
+  /:
+    get:
+      operationId: catalog
+      responses:
+        '200':
+          description: catalog
+          content:
+            text/html:
+              schema: {type: string}
+  /app.js:
+    get:
+      operationId: application
+      responses:
+        '200':
+          description: application
+          content:
+            text/javascript:
+              schema: {type: string}
+  /courses.js:
+    get:
+      operationId: courses
+      responses:
+        '200':
+          description: courses
+          content:
+            text/javascript:
+              schema: {type: string}
+  /style.css:
+    get:
+      operationId: styles
+      responses:
+        '200':
+          description: styles
+          content:
+            text/css:
+              schema: {type: string}

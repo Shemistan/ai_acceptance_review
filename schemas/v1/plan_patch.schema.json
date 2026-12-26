@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:plan_patch",
+  "type": "object",
+  "properties": {
+    "version": {"type": "integer", "const": 1},
+    "reason": {"type": "string", "maxLength": 1048576},
+    "revision": {"type": "integer"},
+    "changes": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "op": {"const": "clarify_criterion"},
+              "criterion_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+              "text": {"type": "string", "maxLength": 1048576}
+            },
+            "required": ["op", "criterion_id", "text"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "op": {"const": "add_criterion"},
+              "criterion_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+              "text": {"type": "string", "maxLength": 1048576}
+            },
+            "required": ["op", "criterion_id", "text"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "op": {"const": "include_scenario"},
+              "script": {"$ref":"urn:taskcheck:v1:service_scenario"},
+              "scenario_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+              "check_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+              "criterion_ids": {"type": "array", "items": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"}, "maxItems": 50000, "uniqueItems": true}
+            },
+            "required": ["op", "scenario_id", "check_id", "criterion_ids"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "op": {"const": "replace_scenario"},
+              "script": {"$ref":"urn:taskcheck:v1:service_scenario"},
+              "scenario_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+              "check_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+              "criterion_ids": {"type": "array", "items": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"}, "maxItems": 50000, "uniqueItems": true}
+            },
+            "required": ["op", "scenario_id", "check_id", "criterion_ids"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "op": {"const": "bind_subject"},
+              "criterion_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+              "subject_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"}
+            },
+            "required": ["op", "criterion_id", "subject_id"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {"op": {"const": "add_role"}, "role_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"}},
+            "required": ["op", "role_id"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {"op": {"const": "exclude_role"}, "role_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"}},
+            "required": ["op", "role_id"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "op": {"const": "assign_profile"},
+              "role_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+              "profile_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"}
+            },
+            "required": ["op", "role_id", "profile_id"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {"op": {"const": "require_check"}, "check_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"}},
+            "required": ["op", "check_id"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "op": {"const": "exclude_criterion"},
+              "criterion_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+              "scope": {"type": "string", "maxLength": 1048576},
+              "until": {"type": "string", "maxLength": 1048576}
+            },
+            "required": ["op", "criterion_id", "scope", "until"],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "maxItems": 256,
+      "minItems": 1,
+      "uniqueItems": true
+    }
+  },
+  "required": ["version", "reason", "changes"],
+  "additionalProperties": false
+}

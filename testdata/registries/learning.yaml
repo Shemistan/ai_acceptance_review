@@ -1,0 +1,89 @@
+schema_version: 1
+version: 1
+subject_id: "main"
+service_id: "learning"
+processes:
+  - unit_id: "app"
+    build: ["go", "build", "."]
+    start: ["./server", "-addr", ":8080"]
+    readiness: "/"
+    depends_on: []
+  - unit_id: "client"
+    build: []
+    start: ["embedded"]
+    readiness: "/"
+    depends_on: ["app"]
+stop_order: ["client", "app"]
+roles: {"student": "session"}
+fixtures: ["synthetic"]
+cleanup: "dispose"
+probe_writes: false
+transport:
+  identities:
+    student:
+      login: "/login"
+      login_field: "student"
+      cookie: "sid"
+      path: "/api/me"
+      subject_pointer: "/student"
+  operations:
+    solve:
+      actor_pointer: "/student"
+      fields: {"/lesson": "1"}
+      attempt_pointer: "/attempt"
+      attempt_header: "X-Attempt-ID"
+      final_pointer: "/final"
+    read:
+      actor_pointer: "/student"
+      fields: {"/lesson": "1"}
+      attempt_pointer: "/attempt"
+      attempt_state: "/unlocked"
+    content: {"actor_pointer": "/student", "fields": {"/lesson/id": "2"}}
+  allow_writes: true
+checks:
+  - check_id: "lessons"
+    executor: "http"
+    image: "scratch@sha256:fd02659ff7d1e52de84cf5736746ced5b0334b479b1da71d24e4c5021b1dcfcb"
+    env: []
+    limits: {"max_steps": 64, "max_rows": 100, "timeout_seconds": 120}
+    first: ["solve", "read", "content"]
+    operations:
+      - operation_id: "solve"
+        effect: "write"
+        surface: "http_json"
+        method: "POST"
+        path: "/api/lessons/1/attempts"
+        roles: ["student"]
+        inputs: {"answer": {"type": "string", "required": true}}
+        outputs: {"passed": "boolean"}
+        comparators: ["equal_v1"]
+        preconditions: []
+        probe: false
+        extract: {"passed": "/passed"}
+        next: ["solve", "read", "content"]
+      - operation_id: "read"
+        effect: "read"
+        surface: "http_json"
+        method: "GET"
+        path: "/api/progress"
+        roles: ["student"]
+        inputs: {}
+        outputs: {"open": "boolean"}
+        comparators: ["equal_v1"]
+        preconditions: []
+        probe: false
+        extract: {"open": "/unlocked"}
+        next: ["solve", "read", "content"]
+      - operation_id: "content"
+        effect: "read"
+        surface: "http_json"
+        method: "GET"
+        path: "/api/lessons/2"
+        roles: ["student"]
+        inputs: {}
+        outputs: {"status": "integer"}
+        comparators: ["equal_v1"]
+        preconditions: []
+        probe: false
+        extract: {"status": "$status"}
+        next: ["solve", "read", "content"]

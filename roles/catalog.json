@@ -1,0 +1,18 @@
+{
+  "business-analyst": "business-analyst.md",
+  "senior-developer": "senior-developer.md",
+  "backend-developer": "backend-developer.md",
+  "frontend-developer": "frontend-developer.md",
+  "qa-engineer": "qa-engineer.md",
+  "ux-designer": "ux-designer.md",
+  "security-engineer": "security-engineer.md",
+  "product-manager": "unsupported",
+  "architect": "unsupported",
+  "mobile-developer": "unsupported",
+  "devops-engineer": "unsupported",
+  "dba": "unsupported",
+  "sre": "unsupported",
+  "performance-engineer": "unsupported",
+  "technical-writer": "unsupported",
+  "devils-advocate": "unsupported"
+}

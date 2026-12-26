@@ -1,0 +1,188 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:taskcheck:v1:discovery",
+  "type": "object",
+  "properties": {
+    "schema_version": {"type":"integer","const":1},
+    "snapshot_id": {"type":"string","pattern":"^[0-9a-f]{64}$"},
+    "applications": {
+      "type": "array",
+      "items": {"type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+      "minItems": 1,
+      "maxItems": 50000,
+      "uniqueItems": true
+    },
+    "units": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "unit_id": {"type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+          "service_id": {"type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+          "root": {"type":"string","minLength":1,"maxLength":4096},
+          "stack": {"type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+          "manifest": {"type":"string","maxLength":4096},
+          "kind": {"type":"string","enum":["workspace","service","client","library","application"]},
+          "name": {"type":"string","minLength":1,"maxLength":4096}
+        },
+        "required": ["unit_id","service_id","root","stack","manifest"],
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "maxItems": 50000,
+      "uniqueItems": true
+    },
+    "dependencies": {
+      "type": "array",
+      "items": {"type":"string","minLength":1,"maxLength":4096},
+      "minItems": 0,
+      "maxItems": 50000,
+      "uniqueItems": true
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {"type":"string","minLength":1,"maxLength":4096},
+      "minItems": 0,
+      "maxItems": 50000,
+      "uniqueItems": true
+    },
+    "approved": {
+      "type": "array",
+      "items": {"type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+      "minItems": 0,
+      "maxItems": 50000,
+      "uniqueItems": true
+    },
+    "executed": {
+      "type": "array",
+      "items": {"type":"string","pattern":"^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
+      "minItems": 0,
+      "maxItems": 50000,
+      "uniqueItems": true
+    },
+    "gaps": {
+      "type": "array",
+      "items": {"type":"string","minLength":1,"maxLength":8192},
+      "minItems": 0,
+      "maxItems": 50000,
+      "uniqueItems": true
+    },
+    "subject_id": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+    "signals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "unit_id": {"type":"string","minLength":0,"maxLength":128},
+          "kind": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+          "name": {"type":"string","minLength":1,"maxLength":512},
+          "source": {"type":"string","minLength":1,"maxLength":4096},
+          "line": {"type":"integer","minimum":1,"maximum":10000000},
+          "confidence": {"type":"string","enum":["declared","inferred"]},
+          "target_unit": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"}
+        },
+        "required": ["unit_id","kind","name","source","line","confidence"],
+        "additionalProperties": false
+      },
+      "minItems": 0,
+      "maxItems": 50000
+    },
+    "interfaces": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "service_id": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+          "unit_id": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+          "source": {"type":"string","minLength":1,"maxLength":4096},
+          "line": {"type":"integer","minimum":1,"maximum":10000000},
+          "confidence": {"type":"string","enum":["declared","inferred"]},
+          "handler": {"type":"string","minLength":1,"maxLength":512},
+          "operation_id": {"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+          "original_id": {"type":"string","minLength":1,"maxLength":4096},
+          "method": {"type":"string","minLength":1,"maxLength":32},
+          "path": {"type":"string","minLength":1,"maxLength":4096},
+          "pointer": {"type":"string","minLength":0,"maxLength":8192},
+          "parameters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {"type":"string","minLength":1,"maxLength":512},
+                "in": {"type":"string","minLength":0,"maxLength":128},
+                "required": {"type":"boolean"},
+                "type": {"type":"string","minLength":1,"maxLength":512},
+                "format": {"type":"string","minLength":1,"maxLength":512}
+              },
+              "required": ["name","in","required","type"],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "maxItems": 1024
+          },
+          "body": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "status": {"type":"string","minLength":1,"maxLength":512},
+                "media": {"type":"string","minLength":1,"maxLength":512},
+                "type": {"type":"string","minLength":1,"maxLength":512},
+                "format": {"type":"string","minLength":1,"maxLength":512}
+              },
+              "required": [],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "maxItems": 1024
+          },
+          "body_required": {"type":"boolean"},
+          "responses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "status": {"type":"string","minLength":1,"maxLength":512},
+                "media": {"type":"string","minLength":1,"maxLength":512},
+                "type": {"type":"string","minLength":1,"maxLength":512},
+                "format": {"type":"string","minLength":1,"maxLength":512}
+              },
+              "required": [],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "maxItems": 1024
+          },
+          "security": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "propertyNames": {"type":"string","minLength":1,"maxLength":512},
+              "additionalProperties": {"type":"array","items":{"type":"string","minLength":1,"maxLength":512},"minItems":0,"maxItems":1024},
+              "minProperties": 0,
+              "maxProperties": 512
+            },
+            "minItems": 0,
+            "maxItems": 1024
+          }
+        },
+        "required": ["service_id","unit_id","source","confidence","operation_id","method","path","pointer","security"],
+        "additionalProperties": false
+      },
+      "minItems": 0,
+      "maxItems": 50000
+    }
+  },
+  "required": [
+    "schema_version",
+    "snapshot_id",
+    "applications",
+    "units",
+    "dependencies",
+    "capabilities",
+    "approved",
+    "executed",
+    "gaps"
+  ],
+  "additionalProperties": false
+}

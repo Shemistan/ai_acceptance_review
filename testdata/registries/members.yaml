@@ -1,0 +1,130 @@
+schema_version: 1
+version: 1
+subject_id: "main"
+service_id: "members"
+processes:
+  - unit_id: "app"
+    build: ["go", "build", "."]
+    start: ["./server", "-addr", ":8080"]
+    readiness: "/identity"
+    depends_on: []
+stop_order: ["app"]
+roles: {"guest": "session", "manager": "session"}
+fixtures: ["synthetic"]
+cleanup: "dispose"
+probe_writes: false
+transport:
+  identities:
+    guest: {"headers": {"X-Group": ["guest"]}, "path": "/identity", "role_pointer": "/group"}
+    manager: {"headers": {"X-Group": ["manager"]}, "path": "/identity", "role_pointer": "/group"}
+  operations:
+    html:
+      delimiter: 59
+      row_key: "M7"
+      verify_role: "manager"
+      verify_path: "/directory/M7"
+      id_pointer: "/key"
+      value_pointer: "/mobile"
+      fixture_value: "+12025550198"
+      unpaged: true
+    api:
+      delimiter: 59
+      row_key: "M7"
+      verify_role: "manager"
+      verify_path: "/directory/M7"
+      id_pointer: "/key"
+      value_pointer: "/mobile"
+      fixture_value: "+12025550198"
+      unpaged: true
+    export:
+      delimiter: 59
+      row_key: "M7"
+      verify_role: "manager"
+      verify_path: "/directory/M7"
+      id_pointer: "/key"
+      value_pointer: "/mobile"
+      fixture_value: "+12025550198"
+      unpaged: true
+    privileged:
+      delimiter: 59
+      row_key: "M7"
+      verify_role: "manager"
+      verify_path: "/directory/M7"
+      id_pointer: "/key"
+      value_pointer: "/mobile"
+      fixture_value: "+12025550198"
+      unpaged: true
+checks:
+  - check_id: "card-guest"
+    executor: "http"
+    image: "scratch@sha256:fd02659ff7d1e52de84cf5736746ced5b0334b479b1da71d24e4c5021b1dcfcb"
+    env: []
+    limits: {"max_steps": 64, "max_rows": 100, "timeout_seconds": 120}
+    first: ["html", "api"]
+    operations:
+      - operation_id: "html"
+        effect: "read"
+        surface: "http_html"
+        method: "GET"
+        path: "/club/M7"
+        roles: ["guest"]
+        inputs: {}
+        outputs: {"value": "string"}
+        comparators: ["phone_digits_v1"]
+        preconditions: []
+        probe: false
+        extract: {"value": "p"}
+        next: ["html", "api"]
+      - operation_id: "api"
+        effect: "read"
+        surface: "http_json"
+        method: "GET"
+        path: "/directory/M7"
+        roles: ["guest"]
+        inputs: {}
+        outputs: {"value": "string"}
+        comparators: ["phone_digits_v1"]
+        preconditions: []
+        probe: false
+        extract: {"value": "/mobile"}
+        next: ["html", "api"]
+  - check_id: "csv-guest"
+    executor: "http"
+    image: "scratch@sha256:fd02659ff7d1e52de84cf5736746ced5b0334b479b1da71d24e4c5021b1dcfcb"
+    env: []
+    limits: {"max_steps": 64, "max_rows": 100, "timeout_seconds": 120}
+    first: ["export"]
+    operations:
+      - operation_id: "export"
+        effect: "read"
+        surface: "http_csv"
+        method: "GET"
+        path: "/roster"
+        roles: ["guest"]
+        inputs: {}
+        outputs: {"value": "string"}
+        comparators: ["phone_digits_v1"]
+        preconditions: []
+        probe: false
+        extract: {"value": "member_key/cell"}
+        next: ["export"]
+  - check_id: "csv-manager"
+    executor: "http"
+    image: "scratch@sha256:fd02659ff7d1e52de84cf5736746ced5b0334b479b1da71d24e4c5021b1dcfcb"
+    env: []
+    limits: {"max_steps": 64, "max_rows": 100, "timeout_seconds": 120}
+    first: ["privileged"]
+    operations:
+      - operation_id: "privileged"
+        effect: "read"
+        surface: "http_csv"
+        method: "GET"
+        path: "/roster"
+        roles: ["manager"]
+        inputs: {}
+        outputs: {"value": "string"}
+        comparators: ["phone_digits_v1"]
+        preconditions: []
+        probe: false
+        extract: {"value": "member_key/cell"}
+        next: ["privileged"]

@@ -1,0 +1,1 @@
+{"name":"web","scripts":{"dev":"touch executed"},"dependencies":{"common":"workspace:*"},"devDependencies":{"@playwright/test":"*"}}

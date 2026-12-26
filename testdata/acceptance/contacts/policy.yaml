@@ -1,0 +1,8 @@
+version: 1
+policy_id: contacts
+rules:
+  - id: preserve-access
+    when: {}
+    required_checks: [csv-authorized]
+    evidence_required: [behavior]
+    reason: "Сохранён доступ сотрудника с разрешением"

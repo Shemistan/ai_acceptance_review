@@ -1,0 +1,27 @@
+openapi: 3.1.0
+servers: [{url: "https://invalid.example"}]
+security: [{reader: [list]}]
+paths:
+  /items/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/ID'}
+    get:
+      responses:
+        200:
+          content:
+            application/json:
+              schema: {$ref: './types.yaml#/Item'}
+        400:
+          $ref: https://invalid.example/remote.json
+    post:
+      operationId: add
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: './types.yaml#/Item'}
+      responses: {'204': {description: ok}}
+components:
+  parameters:
+    ID: {name: id, in: path, required: true, schema: {type: string, format: uuid}}

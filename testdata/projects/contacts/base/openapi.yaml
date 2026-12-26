@@ -1,0 +1,53 @@
+openapi: 3.0.3
+info: {title: contacts, version: '1'}
+security:
+  - session: []
+paths:
+  /me:
+    get:
+      operationId: identity
+      responses:
+        '200':
+          description: identity
+          content:
+            application/json:
+              schema: {type: object, properties: {role: {type: string}}}
+        '401': {description: Access denied}
+  /contacts/{id}:
+    get:
+      operationId: card
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: card
+          content:
+            text/html:
+              schema: {type: string}
+        '401': {description: Access denied}
+  /api/contacts/{id}:
+    get:
+      operationId: contact
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: contact
+          content:
+            application/json:
+              schema: {type: object, properties: {id: {type: string}, phone: {type: string}, note: {type: string}}}
+        '401': {description: Access denied}
+  /contacts.csv:
+    get:
+      operationId: exportContacts
+      responses:
+        '200':
+          description: exportContacts
+          content:
+            text/csv:
+              schema: {type: string}
+        '401': {description: Access denied}
+        '403': {description: Forbidden}
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: role}

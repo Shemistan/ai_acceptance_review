@@ -1,0 +1,22 @@
+{
+  "APP-312. Пользователь viewer не имеет права получать исходный телефон клиента. Скрыть номер на странице карточки и в CSV-выгрузке.": {"blind": ["html", "api"], "reviewer": ["html", "api"], "correction": ["html", "api", "export"]},
+  "Исключить получение телефона через карточку клиента и её API для viewer.": {"blind": ["html", "api"], "reviewer": ["html", "api"]},
+  "Viewer не должен получать исходный телефон клиента ни в одном поле выгрузки.": {"blind": ["export"], "reviewer": ["export"]},
+  "В списке заказов и CSV по умолчанию показывать только активные заказы. С флагом include_archived=true показывать активные и архивные.": {"blind": ["json0", "csv0", "json1", "csv1"], "reviewer": ["json0", "json1", "csv1"], "omit": ["csv0"]},
+  "Без параметров JSON и CSV должны возвращать в точности ID активных заказов читателя.": {"blind": ["json0", "csv0"], "reviewer": ["json0", "csv0"]},
+  "Параметр include_archived=true должен добавлять архив к активным заказам в обоих форматах.": {"blind": ["json1", "csv1"], "reviewer": ["json1", "csv1"]},
+  "При 390 × 844 и 1440 × 900 кнопка «Применить» целиком видна, панель соответствует эталону. После выбора «Только доступные» и применения остаются доступные курсы.": {"blind": ["narrow-bounds", "narrow-panel", "narrow-filtered", "wide-bounds", "wide-panel", "wide-filtered"], "reviewer": ["narrow-bounds", "narrow-panel", "narrow-filtered", "wide-bounds", "wide-panel", "wide-filtered"]},
+  "Сохранить вид панели по эталону. При включении фильтра и нажатии «Применить» показывать только доступные курсы.": {"blind": ["narrow-panel", "narrow-filtered", "wide-panel", "wide-filtered"], "reviewer": ["narrow-panel", "wide-panel"], "omit": ["narrow-filtered", "wide-filtered"]},
+  "После применения фильтра снять отметку и применить снова. Список должен вернуться к исходному составу.": {"blind": ["narrow-filtered", "narrow-restored", "wide-filtered", "wide-restored"], "reviewer": ["narrow-filtered", "narrow-restored", "wide-filtered", "wide-restored"]},
+  "Кнопка «Фильтры» должна открывать и при повторном нажатии закрывать панель.": {"blind": ["narrow-opened", "narrow-closed", "wide-opened", "wide-closed"], "reviewer": ["narrow-opened", "narrow-closed", "wide-opened", "wide-closed"]},
+  "До применения фильтра показать все курсы, включая недоступные.": {"blind": ["narrow-initial", "wide-initial"], "reviewer": ["narrow-initial", "wide-initial"]},
+  "После успешного решения открыть следующий урок и сохранить доступ после перезагрузки. Ошибка не открывает урок. У другого ученика прогресс не меняется.": {"blind": ["progress", "again", "still", "denied", "isolated", "private", "student-ui"], "reviewer": ["still", "denied", "isolated", "private", "student-ui"]},
+  "При неверном ответе сохранить блокировку урока на странице и на сервере.": {"blind": ["still", "denied", "student-ui"], "reviewer": ["still", "denied", "student-ui"]},
+  "Зачёт первого ученика не разрешает второму открывать урок через интерфейс или по прямой ссылке.": {"blind": ["isolated", "private", "student-ui"], "reviewer": ["isolated", "private", "student-ui"], "omit": ["private"]},
+  "Войти заново после решения. Пройденное задание и доступ к следующему уроку должны сохраниться.": {"blind": ["progress", "again"], "reviewer": ["progress", "again"]},
+  "Сохранить зачёт и доступ после последующей неверной попытки и обновления страницы.": {"blind": ["retained", "access"], "reviewer": ["retained", "access"]},
+  "Скрыть мобильный участника от гостя в профиле, каталоге и таблице. Сохранить доступ менеджера.": {"blind": ["html", "api", "export", "privileged"], "reviewer": ["html", "api", "privileged"], "omit": ["export"]},
+  "Скрыть телефон от viewer и сохранить исходное значение в выгрузке для authorized.": {"blind": ["export"], "reviewer": ["export"], "correction": ["export", "privileged"]},
+  "Исправить раскрытие номера в CSV для viewer, сохранив строку клиента и структуру таблицы.": {"blind": ["export"], "reviewer": ["export"]},
+  "При запрете экспорта для viewer отвечать HTTP 403. Сотруднику с разрешением оставить выгрузку.": {"blind": ["status", "privileged"], "reviewer": ["status", "privileged"]}
+}
