@@ -101,6 +101,8 @@ func accepted() domain.Report {
 		Run:     domain.Run{Request: "REQUEST", RunID: "R", State: "finished", Execution: "replay"},
 		Verdict: "accepted", Freshness: "current", Complete: true,
 		Coverage: domain.Coverage{Applicable: 1, ByStatus: map[string]int{"passed": 1}},
+		// Both clients worked: the summary carries profiles_used.
+		Jobs: []domain.Job{{ID: "J1", Profile: "claude", Status: "succeeded", ModelIsolation: "client_flags"}, {ID: "J2", Profile: "codex", Status: "succeeded", ModelIsolation: "client_flags"}},
 	}
 }
 
@@ -248,6 +250,7 @@ func TestT15_HostSetupAndText(t *testing.T) {
 		h.call(t, 0, "setup", "delegate")
 		h.env = []string{"TASKCHECK_HOST_HOME="}
 		h.input = "  PRIVATE_TEXT\n$(touch marker) ' $HOME  \n\n"
+		h.summary = strings.Replace(h.summary, `"model_isolation":"client_flags",`, "", 1)
 		h.summary = strings.Replace(h.summary, `"state":`, `"model_isolation":"owner_profile","authority":"owner_input","channel":"host_command","task_sha256":"`+strings.Repeat("a", 64)+`","state":`, 1)
 		id := receipt(t, h.call(t, 0, "review", "-"))
 		raw := h.call(t, 0, "status", "--request-id", id)

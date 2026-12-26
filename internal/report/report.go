@@ -71,7 +71,7 @@ func Host(r domain.Report) Summary {
 		}
 	}
 	slices.Sort(used)
-	v.ProfilesUsed = strings.Join(used, ",")
+	v.ProfilesUsed = strings.Join(used, "+") // No comma: hosts split the flat summary on it.
 	return v
 }
 func Normalize(r domain.Report) domain.Report {

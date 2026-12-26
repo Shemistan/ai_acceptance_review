@@ -76,7 +76,7 @@ summary() {
                 [[ $name != request_id || -z $key || $value == "\"$key\"" ]] || return 1 ;;
             state) [[ $value =~ ^\"(preparing|planning|reviewing|verifying|reporting|running|in_progress|finished|failed|interrupted|cancelled|configured)\"$ ]] || return 1 ;;
             model_isolation) [[ $value =~ ^\"(client_flags|owner_profile|clean_profile|api)\"$ ]] || return 1 ;;
-            profiles_used) [[ $value =~ ^\"$id(,$id){0,31}\"$ ]] || return 1 ;;
+            profiles_used) [[ $value =~ ^\"[A-Za-z0-9_][A-Za-z0-9_.+-]{0,254}\"$ && $value != *++* && $value != *+\" ]] || return 1 ;;
             authority) [[ $value == '"owner_input"' ]] || return 1 ;;
             channel) [[ $value == '"host_command"' ]] || return 1 ;;
             task_sha256) [[ $value =~ ^\"[a-f0-9]{64}\"$ ]] || return 1 ;;
