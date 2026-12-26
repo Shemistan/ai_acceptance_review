@@ -30,20 +30,10 @@ func TestT15_T43_LiveReview(t *testing.T) {
 		t.Fatal("TASKCHECK_LIVE_ADAPTER must be claude-code or codex-cli")
 	}
 
-	// Preserve the owner's default ~/.config before isolating HOME.
-	if root := os.Getenv("TASKCHECK_LIVE_CONFIG_HOME"); root != "" {
-		if !filepath.IsAbs(root) {
-			t.Fatal("TASKCHECK_LIVE_CONFIG_HOME must be absolute")
-		}
-		t.Setenv("XDG_CONFIG_HOME", root)
-	} else if !filepath.IsAbs(os.Getenv("XDG_CONFIG_HOME")) {
-		if config.Dir() == "" {
-			t.Fatal("cannot locate the owner's CLI profile")
-		}
-		t.Setenv("XDG_CONFIG_HOME", filepath.Dir(config.Dir()))
-	}
+	// The owner's own sign-in is used as is: HOME stays. TaskCheck state and
+	// configuration of the test are temporary.
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 
 	ctx := t.Context()
@@ -94,7 +84,7 @@ privacy: {network: allowlist, models: allowed_profiles, allowed_profiles: [solo]
 			t.Fatal(err)
 		}
 		if _, err := models(c, repo.Path, proc).Probe(ctx, c.Profiles["solo"]); errors.Is(err, providers.ErrAuth) {
-			liveLoginRequired(t, adapter)
+			t.Fatal(err) // Names the client and the sign-in command.
 		}
 		fallthrough
 	default:
@@ -110,7 +100,7 @@ privacy: {network: allowlist, models: allowed_profiles, allowed_profiles: [solo]
 	var model string
 	for _, job := range r.Jobs {
 		if job.Error == providers.ErrAuth.Error() {
-			liveLoginRequired(t, adapter)
+			t.Fatal("auth: " + providers.LoginCommand(config.Profile{Adapter: adapter, Auth: "cli"}))
 		}
 		if job.Profile == "solo" && job.Usage > 0 && job.Status == "succeeded" {
 			model = job.Model
@@ -123,16 +113,4 @@ privacy: {network: allowlist, models: allowed_profiles, allowed_profiles: [solo]
 	if model == "" || r.Usage.Calls < 1 || r.Usage.Calls > 12 {
 		t.Fatal("expected a successful solo job within 12 calls")
 	}
-}
-
-func liveLoginRequired(t *testing.T, adapter string) {
-	t.Helper()
-	dir, err := providers.CLIHome(adapter)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if adapter == "codex-cli" {
-		t.Fatalf("auth: войдите в чистый профиль TaskCheck: CODEX_HOME=%q codex login", dir)
-	}
-	t.Fatalf("auth: войдите в чистый профиль TaskCheck: CLAUDE_CONFIG_DIR=%q claude auth login", dir)
 }

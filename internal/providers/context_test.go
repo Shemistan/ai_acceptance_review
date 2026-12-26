@@ -38,6 +38,10 @@ func TestT43_CodexContext(t *testing.T) {
 	for _, test := range []string{"positive", "clean", "tools", "image", "connector"} {
 		t.Run(test, func(t *testing.T) {
 			c, r := client(t, "codex-cli", nil)
+			// The strict mode is the dedicated profile, chosen explicitly.
+			p := c.Config.Profiles["solo"]
+			p.Login = providers.LoginClean
+			c.Config.Profiles["solo"] = p
 			transport := &contextProbe{recording: r, bin: bin, original: original, test: test, stdin: stdin, global: global}
 			c.Executor = transport
 			caps, err := c.Probe(t.Context(), c.Config.Profiles["solo"])
@@ -132,43 +136,73 @@ func TestT65_ContextProbe(t *testing.T) {
 	}
 }
 
+// The owner's sign-in is the default. Owner context is switched off by
+// client flags; whatever they cannot switch off is reported, not hidden.
 func TestT43_OwnerProfile(t *testing.T) {
 	for _, name := range []string{"codex-cli", "claude-code"} {
 		for _, flag := range []bool{true, false} {
 			c, r := client(t, name, nil)
 			t.Setenv("XDG_CONFIG_HOME", t.TempDir()) // Fresh installation, no proof.
 			t.Setenv("HOME", t.TempDir())
+			t.Setenv("USER", "owner")
 			t.Setenv("CODEX_HOME", t.TempDir())
 			t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 			t.Setenv("ANTHROPIC_API_KEY", "owner-secret")
-			r.ownerOnly, r.settingSources = true, flag
+			t.Setenv("HTTPS_PROXY", "http://127.0.0.1:9")
+			r.settingSources = flag
+			want := "client_flags"
+			if name == "claude-code" && !flag {
+				want = "owner_profile" // Help lacks the flags that keep owner settings out.
+			}
+			if name == "codex-cli" && !flag {
+				// Global instructions in CODEX_HOME reach the model whatever the flags.
+				if err := os.WriteFile(filepath.Join(os.Getenv("CODEX_HOME"), "AGENTS.md"), []byte("owner"), 0600); err != nil {
+					t.Fatal(err)
+				}
+				want = "owner_profile"
+			}
 			caps, err := c.Probe(t.Context(), c.Config.Profiles["solo"])
-			if err != nil || caps.ModelIsolation != "owner_profile" {
-				t.Fatal(caps, err)
+			if err != nil || caps.ModelIsolation != want {
+				t.Fatal(name, flag, caps, err)
 			}
 			if _, err := c.Run(t.Context(), request); err != nil {
 				t.Fatal(err)
 			}
-			if len(r.commands) != 5 || slices.Contains(r.commands[2].Env, "HOME="+os.Getenv("HOME")) {
-				t.Fatal("expected clean login probe first")
+			if len(r.commands) != 4 {
+				t.Fatal("one login probe in the owner's profile, then the call", len(r.commands))
 			}
-			for _, cmd := range r.commands[3:] {
-				for _, key := range []string{"HOME", "CODEX_HOME", "CLAUDE_CONFIG_DIR"} {
-					if !slices.Contains(cmd.Env, key+"="+os.Getenv(key)) {
+			for _, cmd := range r.commands {
+				for _, key := range []string{"HOME", "USER", "LOGNAME", "CODEX_HOME", "CLAUDE_CONFIG_DIR", "HTTPS_PROXY"} {
+					value := os.Getenv(key)
+					if key == "LOGNAME" {
+						value = "owner"
+					}
+					if !slices.Contains(cmd.Env, key+"="+value) {
 						t.Fatal("lost owner setting", key)
 					}
 				}
 				if strings.Contains(strings.Join(cmd.Env, " "), "owner-secret") {
 					t.Fatal("inherited API key")
 				}
+				if strings.HasPrefix(cmd.Dir, os.Getenv("HOME")) || !strings.HasPrefix(cmd.Dir, os.TempDir()) {
+					t.Fatal("work directory must be a fresh temporary one", cmd.Dir)
+				}
 			}
-			args := r.commands[4].Args
+			args := r.commands[3].Args
 			idx := slices.Index(args, "--setting-sources")
-			if (idx >= 0) != (name == "claude-code" && flag) || idx >= 0 && (idx+1 >= len(args) || args[idx+1] != "") {
-				t.Fatal("setting-sources detection")
+			if (idx >= 0) != (name == "claude-code" && flag) || idx >= 0 && (idx+1 >= len(args) || args[idx+1] != "") ||
+				slices.Contains(args, "--safe-mode") != (name == "claude-code" && flag) {
+				t.Fatal("isolation flags detection", args)
 			}
-			if name == "codex-cli" && (!slices.Contains(args, "--ignore-user-config") || !slices.Contains(args, "read-only")) {
-				t.Fatal("lost Codex isolation")
+			if name == "claude-code" && (!slices.Contains(args, "--restricted") || !slices.Contains(args, "--strict-mcp-config") || !slices.Contains(args, "--no-session-persistence")) {
+				t.Fatal("lost Claude isolation")
+			}
+			if name == "codex-cli" {
+				for _, arg := range []string{"--ignore-user-config", "--ephemeral", "read-only", "project_doc_max_bytes=0", "features.memories=false", "skills.include_instructions=false"} {
+					if !slices.Contains(args, arg) {
+						t.Fatal("lost Codex isolation", arg)
+					}
+				}
 			}
 		}
 	}

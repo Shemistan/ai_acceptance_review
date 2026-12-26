@@ -20,11 +20,32 @@ type Adapter struct{}
 
 func (Adapter) Spec() providers.Specification {
 	return providers.Specification{Binary: "codex", Key: "CODEX_API_KEY", Help: []string{"exec", "--help"}, Login: []string{"login", "status"},
-		Flags: []string{"--ephemeral", "--ignore-user-config", "--skip-git-repo-check", "--sandbox", "-c", "--json", "--output-schema", "--output-last-message"}}
+		Flags: []string{"--ephemeral", "--ignore-user-config", "--skip-git-repo-check", "--sandbox", "-c", "--json", "--output-schema", "--output-last-message"},
+		// The auth of the owner's sign-in lives in CODEX_HOME, and so do the
+		// global instructions: no flag or setting leaves them out.
+		ConfigEnv: "CODEX_HOME", ConfigDefault: ".codex", Instructions: []string{"AGENTS.md", "AGENTS.override.md"}}
 }
-func (Adapter) LoggedIn(out runner.Output) bool {
-	return strings.TrimSpace(string(out.Stdout)+string(out.Stderr)) == "Logged in using ChatGPT"
+
+func (Adapter) Isolate([]string) []string { return nil }
+
+func (Adapter) LoggedOut(out runner.Output) bool { return status(out, "Not logged in") }
+
+// status reports whether one line of the output is exactly the given state.
+// Codex may add unrelated warning lines, for example about PATH aliases.
+func status(out runner.Output, state string) bool {
+	found := false
+	for line := range strings.Lines(string(out.Stdout) + "\n" + string(out.Stderr)) {
+		switch line = strings.TrimSpace(line); {
+		case line == state:
+			found = true
+		case strings.HasPrefix(line, "Logged in") || strings.HasPrefix(line, "Not logged in"):
+			return false // Another or a second login state: not this one.
+		}
+	}
+	return found
 }
+
+func (Adapter) LoggedIn(out runner.Output) bool { return status(out, "Logged in using ChatGPT") }
 
 func (Adapter) Args(p config.Profile, dir string, schema []byte) ([]string, error) {
 	path := filepath.Join(dir, "schema.json")
@@ -32,7 +53,8 @@ func (Adapter) Args(p config.Profile, dir string, schema []byte) ([]string, erro
 		return nil, err
 	}
 	args := []string{"exec", "--ephemeral", "--ignore-user-config", "--skip-git-repo-check", "--sandbox", "read-only"}
-	for _, setting := range []string{`approval_policy="never"`, `web_search="disabled"`, "features.shell_tool=false", "features.apps=false", "features.view_image=false", "features.multi_agent=false", "features.goals=false", "project_doc_max_bytes=0"} {
+	for _, setting := range []string{`approval_policy="never"`, `web_search="disabled"`, "features.shell_tool=false", "features.apps=false", "features.view_image=false", "features.multi_agent=false", "features.goals=false",
+		"features.memories=false", "features.hooks=false", "features.plugins=false", "skills.include_instructions=false", "project_doc_max_bytes=0"} {
 		args = append(args, "-c", setting)
 	}
 	if p.Model != "default" {

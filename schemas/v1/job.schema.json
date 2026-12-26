@@ -3,7 +3,7 @@
   "$id": "urn:taskcheck:v1:job",
   "type": "object",
   "properties": {
-    "model_isolation": {"enum": ["owner_profile", "clean_profile", "api"]},
+    "model_isolation": {"enum": ["client_flags", "owner_profile", "clean_profile", "api"]},
     "job_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
     "purpose": {"type": "string", "maxLength": 1048576},
     "role_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},

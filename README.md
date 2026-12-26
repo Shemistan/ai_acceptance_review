@@ -14,12 +14,13 @@ make install
 
 При первом запуске агент спросит, как проверять задачу. Он предложит доступные варианты — только Claude, только Codex, оба параллельно или делегирование ревью Codex при планировании и аудите в Claude. Выбор сохраняется в пользовательском `config.yaml`. Выбранные CLI могут получить требования, метаданные и фрагменты кода. Проверка расходует подписку. Хост получает сводку.
 
-**Изоляция модели.** В host-summary и Markdown поле `model_isolation=owner_profile` означает пониженную изоляцию. В запрос могут попасть глобальные инструкции. Для строгой изоляции один раз войдите в отдельный профиль нужного CLI. После этого TaskCheck автоматически предпочитает `clean_profile`.
+**Вход.** Ревьюеры работают на том входе в Claude и Codex, который у вас уже есть: отдельно входить не нужно. Перед первым платным вызовом TaskCheck один раз проверяет вход всех выбранных клиентов. Если входа нет, сводка называет клиента и точную команду, например `{"reason":"auth_required","client":"codex","login_command":"codex login"}`.
 
-```sh
-CLAUDE_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/taskcheck/cli-home/claude-code" claude auth login
-CODEX_HOME="${XDG_CONFIG_HOME:-$HOME/.config}/taskcheck/cli-home/codex-cli" codex login
-```
+**Изоляция модели.** Каждый вызов идёт из пустого временного каталога вне проекта. Инструменты, MCP, сессии, пользовательские настройки, `CLAUDE.md`, память, хуки и плагины выключены флагами клиента. Поле `model_isolation` в host-summary и отчёте показывает итог: `client_flags` — контекст владельца отключён флагами, `owner_profile` — пониженная изоляция. Codex читает глобальный `AGENTS.md` из `CODEX_HOME` при любых флагах, поэтому при наличии этого файла TaskCheck честно показывает `owner_profile`. `taskcheck doctor` показывает вход и изоляцию по каждому клиенту. Для строгой изоляции можно явно выбрать отдельный профиль: `taskcheck configure --preset pair --login clean` и один вход в `cli-home` (подробнее в [модели доверия](docs/trust-model.md)).
+
+**Способ проверки** меняется той же командой: `/taskcheck:setup claude` (в Codex — навык setup) или `taskcheck configure --preset claude`. Меняются только ревьюеры и оркестрация, остальные настройки сохраняются.
+
+**Долгий прогон** идёт в фоне. Навык сразу получает `request_id` и забирает итог командой `wait` или `status`. Хост не держит один вызов дольше пары минут, а владелец не участвует до финальной сводки.
 
 Динамическим проверкам нужны Docker Engine и разрешённый рецепт. Если движок недоступен, TaskCheck выполнит статический разбор и покажет пробел. Подробнее о [командах хостов](docs/hosts.md) и [проверке изоляции](docs/cli-compatibility.md).
 
@@ -38,7 +39,7 @@ taskcheck plan --task ./task.md --scope worktree --dry-run
 
 ## Рабочая приёмка
 
-В терминале настройку можно выполнить через `taskcheck configure` или, например, `taskcheck configure --preset pair --non-interactive`. Команда создаёт личный файл настроек (по умолчанию `~/.config/taskcheck/config.yaml`, права 0600). Существующие настройки не заменяются. Для индивидуальных настроек доступны примеры YAML и `taskcheck config validate --config FILE`.
+В терминале настройку можно выполнить через `taskcheck configure` или, например, `taskcheck configure --preset pair --non-interactive`. Команда создаёт личный файл настроек (по умолчанию `~/.config/taskcheck/config.yaml`, права 0600). При существующем файле меняются только профили пресета, их доступ в `privacy.allowed_profiles` и оркестрация, а лимиты при необходимости только растут. Остальные настройки и комментарии сохраняются. Для индивидуальных настроек доступны примеры YAML и `taskcheck config validate --config FILE`.
 
 - Один профиль `solo` — [Claude Code](examples/config/auto.yaml) или [Codex](examples/config/codex.yaml). Для автономного процесса есть [локальный профиль](docs/local-model.md).
 - Два профиля `lead` и `coder` — [Hybrid](examples/config/hybrid.yaml) для независимой проверки высокого риска, [Matrix](examples/config/matrix.yaml) для всех пар, [Manual](examples/config/manual.yaml) для явных назначений или [Budget](examples/config/budget.yaml) для ограниченного числа вызовов.

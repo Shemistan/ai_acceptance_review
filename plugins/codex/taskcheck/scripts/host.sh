@@ -75,7 +75,8 @@ summary() {
                 [[ $name != run_id ]] || run=${value:1:${#value}-2}
                 [[ $name != request_id || -z $key || $value == "\"$key\"" ]] || return 1 ;;
             state) [[ $value =~ ^\"(preparing|planning|reviewing|verifying|reporting|running|in_progress|finished|failed|interrupted|cancelled|configured)\"$ ]] || return 1 ;;
-            model_isolation) [[ $value =~ ^\"(owner_profile|clean_profile|api)\"$ ]] || return 1 ;;
+            model_isolation) [[ $value =~ ^\"(client_flags|owner_profile|clean_profile|api)\"$ ]] || return 1 ;;
+            profiles_used) [[ $value =~ ^\"$id(,$id){0,31}\"$ ]] || return 1 ;;
             authority) [[ $value == '"owner_input"' ]] || return 1 ;;
             channel) [[ $value == '"host_command"' ]] || return 1 ;;
             task_sha256) [[ $value =~ ^\"[a-f0-9]{64}\"$ ]] || return 1 ;;
@@ -98,6 +99,26 @@ summary() {
     done
     [[ -z $open || ( -n $run && $open == "\"taskcheck report $run\"" ) ]] || return 1
     printf '{%s,%s%s}\n' "$sim" "$eval_flag" "$rest"
+}
+
+# The request of the last review or plan started from this project.
+last_request() {
+    local dir
+    [[ -f $requests/last && ! -L $requests/last ]] || fail invalid 2
+    { IFS= read -r key && IFS= read -r dir; } < "$requests/last" || fail invalid 2
+    [[ $dir == "$project" && $key =~ ^[a-z0-9]{26}$ ]] || fail invalid 2
+}
+
+# alive: the detached run of $key may still be running. A host sandbox may
+# forbid signalling a process of an earlier call, so only a missing process
+# or a start older than the longest run counts as gone.
+alive() {
+    local pid file=$requests/$key.pid
+    [[ -f $file && ! -L $file && ! -f $requests/$key.result ]] || return 1
+    [[ -z $(/usr/bin/find "$file" -mmin +45) ]] || return 1
+    IFS= read -r pid < "$file" || return 1
+    [[ $pid =~ ^[1-9][0-9]{0,9}$ ]] || return 1
+    [[ $(/bin/kill -0 "$pid" 2>&1) != *"No such process"* ]]
 }
 
 key=
@@ -139,11 +160,31 @@ case $action in
     recheck)
         [[ $# -ge 2 && $# -le 3 && $2 =~ ^$id$ ]] && valid_ref "${3-HEAD}" || fail invalid 2
         set -- recheck "$2" --head "${3-HEAD}" ;;
+    wait)
+        # wait [--request-id KEY] [SECONDS]: poll status until the run ends or
+        # the time is up (default 100 s, at most 540 s), then show it once.
+        limit=100
+        if [[ $# -ge 3 && $2 == --request-id && $3 =~ ^[a-z0-9]{26}$ ]]; then
+            key=$3
+            shift 3
+        else
+            shift 1
+            last_request
+        fi
+        if [[ $# == 1 ]]; then
+            [[ $1 =~ ^[1-9][0-9]{0,2}$ && $1 -le 540 ]] || fail invalid 2
+            limit=$1
+        elif [[ $# != 0 ]]; then
+            fail invalid 2
+        fi
+        end=$((SECONDS + limit))
+        while [[ ! -f $requests/$key.result ]] && (( SECONDS < end )) && alive; do
+            /bin/sleep 3
+        done
+        exec /bin/bash "$script" status --request-id "$key" ;;
     status|report)
         if [[ $action == status && $# == 1 ]]; then
-            [[ -f $requests/last && ! -L $requests/last ]] || fail invalid 2
-            { IFS= read -r key && IFS= read -r dir; } < "$requests/last" || fail invalid 2
-            [[ $dir == "$project" && $key =~ ^[a-z0-9]{26}$ ]] || fail invalid 2
+            last_request
             set -- status --request-id "$key"
         elif [[ $action == status && $# == 3 && $2 == --request-id && $3 =~ ^$id$ ]]; then
             key=$3
@@ -160,17 +201,48 @@ if [[ $action =~ ^(review|plan|recheck)$ ]]; then
     prepare
     set -- "$@" --request-id "$key"
 fi
-result=$("$cli" "$@" --format host-summary <&3)
-code=$?
+origin=$1
+if [[ $1 =~ ^(review|plan)$ && $action != dry-run ]]; then
+    # Start in the background and answer at once. The summary is saved in
+    # $key.result; status and wait read it from there.
+    result=$(TASKCHECK_DETACH=$requests/$key.result "$cli" "$@" --format host-summary <&3)
+    code=$?
+    exec 3<&-
+    [[ $code == 0 && $result == '{"state":"started","request_id":"'"$key"'","exit_code":0}' ]] || fail unavailable 4
+    printf '%s\n' "$result"
+    exit 0
+fi
+if [[ $1 == status && $key =~ ^[a-z0-9]{26}$ && -f $requests/$key.result && ! -L $requests/$key.result ]]; then
+    { IFS= read -r code && IFS= read -r result; } < "$requests/$key.result" || fail unavailable 4
+    [[ $code =~ ^[0-9]{1,3}$ ]] || fail incompatible 4
+    origin=review
+    if [[ $code == 124 || -z $result ]]; then
+        # The run lost its answer: the saved state still knows the request.
+        result=$("$cli" status --request-id "$key" --format host-summary </dev/null)
+        code=$?
+    fi
+elif [[ $1 == status && $key =~ ^[a-z0-9]{26}$ ]] && alive; then
+    result=$("$cli" "$@" --format host-summary <&3)
+    code=$?
+    if [[ $code != 0 ]] || ! summary "$result" > /dev/null; then
+        # The run has not saved its first state yet.
+        printf '{"state":"preparing","request_id":"%s","exit_code":0}\n' "$key"
+        exit 0
+    fi
+else
+    result=$("$cli" "$@" --format host-summary <&3)
+    code=$?
+fi
 exec 3<&-
 if [[ -n $key && $1 != status && ( $code == 124 || -z $result ) ]]; then
     result=$("$cli" status --request-id "$key" --format host-summary </dev/null)
     code=$?
 fi
+login='^\{"reason":"auth_required","client":"([a-z0-9,-]{1,64})","login_command":"(([A-Za-z0-9_./=,;: -]|\\")+)","exit_code":[0-9]+\}$'
 if [[ $action == setup && $code == 0 ]]; then
     [[ $result == '{"state":"configured","exit_code":0}' ]] || fail incompatible 4
     printf '%s\n' "$result"
-elif [[ $1 =~ ^(review|plan)$ && $code == 2 && $result == *setup_required* ]]; then
+elif [[ $origin =~ ^(review|plan)$ && $code == 2 && $result == *setup_required* ]]; then
     for options in '[]' '["claude"]' '["codex"]' '["claude","codex","pair","delegate"]'; do
         if [[ $result == '{"state":"setup_required","presets":'"$options"',"exit_code":2}' ]]; then
             printf '%s\n' "$result"
@@ -182,6 +254,11 @@ else
     case $code in
         0|10|20|21|22) summary "$result" || fail incompatible 4 ;;
         2|3|4|130)
+            if [[ ${#result} -le 700 && $result =~ $login ]]; then
+                # The missing sign-in: the client and the exact command.
+                printf '{"state":"error",%s\n' "${result:1}"
+                exit "$code"
+            fi
             if [[ $result =~ ^\{\"reason\":\"(base_required|auth_required|provider_unavailable|policy_denied|approval_required|error)\",\"exit_code\":[0-9]+\}$ ]]; then
                 printf '{"state":"error","reason":"%s","exit_code":%d}\n' "${BASH_REMATCH[1]}" "$code"
                 exit "$code"

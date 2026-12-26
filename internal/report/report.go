@@ -34,6 +34,9 @@ type Summary struct {
 	Gaps           int    `json:"gap_count"`
 	Exit           int    `json:"exit_code"`
 	Open           string `json:"open,omitempty"`
+	// ProfilesUsed lists the profiles with at least one succeeded model job,
+	// so the owner sees which clients actually worked.
+	ProfilesUsed string `json:"profiles_used,omitempty"`
 }
 
 // Put the affirmative test marker before any other field, including a
@@ -61,6 +64,14 @@ func Host(r domain.Report) Summary {
 	if r.RunID != "" && r.State == "finished" && r.Verdict != "" {
 		v.Open = "taskcheck report " + r.RunID
 	}
+	used := []string{}
+	for _, j := range r.Jobs {
+		if j.Status == "succeeded" && j.Profile != "" && !slices.Contains(used, j.Profile) {
+			used = append(used, j.Profile)
+		}
+	}
+	slices.Sort(used)
+	v.ProfilesUsed = strings.Join(used, ",")
 	return v
 }
 func Normalize(r domain.Report) domain.Report {
@@ -156,7 +167,10 @@ func Markdown(raw domain.Report) string {
 	if r.ModelIsolation != "" {
 		fmt.Fprintf(&b, "model_isolation=%s\n", safe(r.ModelIsolation))
 		if r.ModelIsolation == "owner_profile" {
-			fmt.Fprintln(&b, "Пониженная изоляция модели. Штатный профиль может добавлять глобальные инструкции.")
+			fmt.Fprintln(&b, "Пониженная изоляция модели. Глобальные инструкции владельца, которые флаги клиента не отключают (например AGENTS.md в CODEX_HOME), могли попасть к модели.")
+		}
+		if r.ModelIsolation == "client_flags" {
+			fmt.Fprintln(&b, "Вход владельца, его настройки, инструкции, память и инструменты отключены флагами клиента.")
 		}
 	}
 	c := r.Coverage

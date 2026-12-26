@@ -110,6 +110,8 @@ func TestCLICommands(t *testing.T) {
 		"eval --suite s --live",
 	} {
 		t.Run(line, func(t *testing.T) {
+			// The owner's installed config.yaml must not change the outcome.
+			t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 			var stdout, stderr bytes.Buffer
 			code := run(t.Context(), strings.Fields(line), nil, &stdout, &stderr, &spy{})
 			if code != 2 || !strings.Contains(stderr.String(), "unsupported") {

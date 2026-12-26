@@ -80,19 +80,15 @@ type Report struct {
 	Next         []string      `json:"next_actions"`
 }
 
-// ModelIsolation reports the least isolated profile used by any job.
+// ModelIsolation reports the least isolated profile used by any job, from
+// owner_profile (owner context may reach the model) through client_flags
+// (owner sign-in, owner context off by client flags) and clean_profile to api.
 func ModelIsolation(jobs []Job) string {
+	rank := map[string]int{"owner_profile": 1, "client_flags": 2, "clean_profile": 3, "api": 4}
 	var level string
 	for _, j := range jobs {
-		switch j.ModelIsolation {
-		case "owner_profile":
-			return j.ModelIsolation
-		case "clean_profile":
+		if r := rank[j.ModelIsolation]; r > 0 && (level == "" || r < rank[level]) {
 			level = j.ModelIsolation
-		case "api":
-			if level == "" {
-				level = j.ModelIsolation
-			}
 		}
 	}
 	return level

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -35,8 +37,21 @@ func main() {
 		fmt.Println("taskcheck", version)
 		return
 	}
+	if path := os.Getenv("TASKCHECK_DETACH"); path != "" {
+		os.Exit(detach(os.Args[1:], path, os.Stdin, os.Stdout))
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	code := run(ctx, os.Args[1:], os.Stdin, os.Stdout, os.Stderr, runner.Local{})
+	var code int
+	if path := os.Getenv("TASKCHECK_RESULT"); path != "" {
+		// A detached run: the host reads the summary with status.
+		var out bytes.Buffer
+		code = run(ctx, os.Args[1:], os.Stdin, &out, io.Discard, runner.Local{})
+		if err := saveResult(path, code, out.Bytes()); err != nil && code == 0 {
+			code = 4
+		}
+	} else {
+		code = run(ctx, os.Args[1:], os.Stdin, os.Stdout, os.Stderr, runner.Local{})
+	}
 	stop()
 	os.Exit(code)
 }
@@ -59,7 +74,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, diag io.Writer, 
 	}
 	if err != nil {
 		if o.get("format") == "host-summary" {
-			fmt.Fprintf(out, "{\"reason\":%q,\"exit_code\":%d}\n", hostReason(err), code)
+			fmt.Fprintln(out, hostError(err, code))
 			err = errors.New("TaskCheck: ошибка операции")
 		}
 		if policy.Sensitive(err.Error()) {
@@ -222,6 +237,7 @@ func execute(ctx context.Context, o options, in io.Reader, out io.Writer, proc r
 		if err != nil {
 			return 4, err
 		}
+		d.Logins = logins(ctx, c, repo, proc)
 		return emit("", d, d.Markdown())
 	}
 	opt := snapshot.Options{Repo: repo, Scope: get("scope"), Base: get("base"), Head: get("head"), IncludeUntracked: has("include-untracked"), Exclude: c.Privacy.Exclude}
@@ -421,6 +437,27 @@ func openExport(repo, dest string, readOnly bool) (*os.File, error) {
 	}
 	defer dir.Close()
 	return dir.OpenFile(filepath.Base(dest), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+}
+
+// hostLogin is what a client name or sign-in command in a host summary may
+// contain: no quotes but the ones around a profile path, no control bytes.
+var hostLogin = regexp.MustCompile(`^[A-Za-z0-9_./=,;: "-]{1,512}$`)
+
+// hostError is the one line a host gets for a failed operation. A missing
+// sign-in names the client and the exact command; nothing else of the error
+// text reaches the host.
+func hostError(err error, code int) string {
+	var login *providers.LoginError
+	if errors.As(err, &login) && hostLogin.MatchString(login.Client) && hostLogin.MatchString(login.Command) {
+		raw, _ := json.Marshal(struct {
+			Reason  string `json:"reason"`
+			Client  string `json:"client"`
+			Command string `json:"login_command"`
+			Exit    int    `json:"exit_code"`
+		}{"auth_required", login.Client, login.Command, code})
+		return string(raw)
+	}
+	return fmt.Sprintf("{\"reason\":%q,\"exit_code\":%d}", hostReason(err), code)
 }
 
 // hostReason maps an error to a fixed code that a host may show and act on:

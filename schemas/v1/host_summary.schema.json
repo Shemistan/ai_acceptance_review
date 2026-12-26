@@ -5,42 +5,135 @@
     {
       "type": "object",
       "properties": {
-        "state": {"const": "setup_required"},
-        "presets": {"enum": [[], ["claude"], ["codex"], ["claude", "codex", "pair", "delegate"]]},
-        "exit_code": {"const": 2}
+        "state": {
+          "const": "setup_required"
+        },
+        "presets": {
+          "enum": [
+            [],
+            [
+              "claude"
+            ],
+            [
+              "codex"
+            ],
+            [
+              "claude",
+              "codex",
+              "pair",
+              "delegate"
+            ]
+          ]
+        },
+        "exit_code": {
+          "const": 2
+        }
       },
-      "required": ["state", "presets", "exit_code"],
-      "additionalProperties": false
-    },
-    {
-      "type": "object",
-      "properties": {"state": {"const": "configured"}, "exit_code": {"const": 0}},
-      "required": ["state", "exit_code"],
+      "required": [
+        "state",
+        "presets",
+        "exit_code"
+      ],
       "additionalProperties": false
     },
     {
       "type": "object",
       "properties": {
-        "model_isolation": {"enum": ["owner_profile", "clean_profile", "api"]},
-        "authority": {"const": "owner_input"},
-        "channel": {"const": "host_command"},
-        "task_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
-        "request_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
-        "run_id": {"type": "string", "maxLength": 1048576},
-        "plan_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
-        "state": {"type": "string", "maxLength": 1048576},
-        "review_type": {"type": "string", "maxLength": 1048576},
-        "simulation": {"type": "boolean"},
-        "evaluation": {"type": "boolean"},
-        "execution": {"type": "string", "maxLength": 1048576},
-        "verdict": {"type": "string", "maxLength": 1048576},
-        "complete": {"type": "boolean"},
-        "stale": {"type": "boolean"},
-        "freshness": {"type": "string", "maxLength": 1048576},
-        "finding_count": {"type": "integer"},
-        "gap_count": {"type": "integer"},
-        "exit_code": {"type": "integer"},
-        "open": {"type": "string", "maxLength": 1048576}
+        "state": {
+          "const": "configured"
+        },
+        "exit_code": {
+          "const": 0
+        }
+      },
+      "required": [
+        "state",
+        "exit_code"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "model_isolation": {
+          "enum": [
+            "client_flags",
+            "owner_profile",
+            "clean_profile",
+            "api"
+          ]
+        },
+        "authority": {
+          "const": "owner_input"
+        },
+        "channel": {
+          "const": "host_command"
+        },
+        "task_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "request_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"
+        },
+        "run_id": {
+          "type": "string",
+          "maxLength": 1048576
+        },
+        "plan_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"
+        },
+        "state": {
+          "type": "string",
+          "maxLength": 1048576
+        },
+        "review_type": {
+          "type": "string",
+          "maxLength": 1048576
+        },
+        "simulation": {
+          "type": "boolean"
+        },
+        "evaluation": {
+          "type": "boolean"
+        },
+        "execution": {
+          "type": "string",
+          "maxLength": 1048576
+        },
+        "verdict": {
+          "type": "string",
+          "maxLength": 1048576
+        },
+        "complete": {
+          "type": "boolean"
+        },
+        "stale": {
+          "type": "boolean"
+        },
+        "freshness": {
+          "type": "string",
+          "maxLength": 1048576
+        },
+        "finding_count": {
+          "type": "integer"
+        },
+        "gap_count": {
+          "type": "integer"
+        },
+        "exit_code": {
+          "type": "integer"
+        },
+        "open": {
+          "type": "string",
+          "maxLength": 1048576
+        },
+        "profiles_used": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._,-]{0,999}$"
+        }
       },
       "required": [
         "request_id",
@@ -55,6 +148,114 @@
         "freshness",
         "finding_count",
         "gap_count",
+        "exit_code"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "state": {
+          "const": "error"
+        },
+        "reason": {
+          "enum": [
+            "base_required",
+            "auth_required",
+            "provider_unavailable",
+            "policy_denied",
+            "approval_required",
+            "error"
+          ]
+        },
+        "client": {
+          "type": "string",
+          "pattern": "^[a-z0-9,-]{1,64}$"
+        },
+        "login_command": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_./=,;: \"-]{1,512}$"
+        },
+        "exit_code": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "state",
+        "reason",
+        "exit_code"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "enum": [
+            "base_required",
+            "auth_required",
+            "provider_unavailable",
+            "policy_denied",
+            "approval_required",
+            "error"
+          ]
+        },
+        "client": {
+          "type": "string",
+          "pattern": "^[a-z0-9,-]{1,64}$"
+        },
+        "login_command": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_./=,;: \"-]{1,512}$"
+        },
+        "exit_code": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "reason",
+        "exit_code"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "state": {
+          "const": "started"
+        },
+        "request_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]{26}$"
+        },
+        "exit_code": {
+          "const": 0
+        }
+      },
+      "required": [
+        "state",
+        "request_id",
+        "exit_code"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "state": {
+          "const": "preparing"
+        },
+        "request_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]{26}$"
+        },
+        "exit_code": {
+          "const": 0
+        }
+      },
+      "required": [
+        "state",
+        "request_id",
         "exit_code"
       ],
       "additionalProperties": false

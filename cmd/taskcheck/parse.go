@@ -30,7 +30,7 @@ var commands = map[string]string{
 	"status":               "request-id", "report": "finding", "cancel": "", "resume": "retry-unknown",
 	"recheck": "full request-id" + selection + settings,
 	"eval":    "suite live", "feedback": "decision reason assertion criterion", "stats": "by",
-	"configure": "preset", "config validate": "show-effective repo",
+	"configure": "preset login", "config validate": "show-effective repo",
 	"memory list": "", "memory approve": "", "memory forget": "", "purge": "run",
 }
 
@@ -125,7 +125,7 @@ var id = regexp.MustCompile("^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$")
 
 func (o options) validate() error {
 	has, get := o.has, o.get
-	for k, values := range map[string]string{"format": "md json host-summary html fix-prompt", "mode": "auto hybrid matrix manual budget", "checks": "off sandbox", "scope": "staged worktree"} {
+	for k, values := range map[string]string{"login": "owner clean", "format": "md json host-summary html fix-prompt", "mode": "auto hybrid matrix manual budget", "checks": "off sandbox", "scope": "staged worktree"} {
 		if has(k) && !slices.Contains(strings.Fields(values), get(k)) {
 			return fmt.Errorf("--%s: недопустимое значение", k)
 		}

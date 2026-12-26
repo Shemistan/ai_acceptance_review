@@ -20,6 +20,16 @@ import (
 // Run the installed script in a different directory. PATH has no other tools,
 // and the child never inherits a user's profile or credentials.
 const double = `#!/bin/bash
+if [[ -n ${TASKCHECK_DETACH-} ]]; then
+    # Like the CLI: run in the background, save "code\nsummary", answer at once.
+    path=$TASKCHECK_DETACH
+    unset TASKCHECK_DETACH
+    out=$("$0" "$@")
+    printf '%s\n%s\n' "$?" "$out" > "$path.tmp" && /bin/mv "$path.tmp" "$path"
+    while (( $# )); do [[ $1 == --request-id ]] && key=$2; shift; done
+    printf '{"state":"started","request_id":"%s","exit_code":0}\n' "$key"
+    exit 0
+fi
 printf '%s\n' "$*" >> "$HOME/calls"
 printf 'PRIVATE_ERROR\n' >&2
 command=$1
@@ -39,6 +49,8 @@ if [[ $command != status ]]; then
     if [[ $file == - ]]; then /bin/cat > "$HOME/input"; fi
     case $MODE in
         setup) echo '{"state":"setup_required","presets":["claude","codex","pair","delegate"],"exit_code":2}'; exit 2 ;;
+        login) echo "$LOGIN"; exit 3 ;;
+        slow) /bin/sleep 2 ;;
         lost) exit 1 ;;
         timeout) exit 124 ;;
         leak)
@@ -149,7 +161,7 @@ func TestT63_RequestReplay(t *testing.T) {
 			t.Fatalf("lost action %s, got %s", key, other)
 		}
 		want := "review --task task.md --task-authority host --head HEAD --request-id " + key + " --format host-summary\n" +
-			strings.Repeat("status --request-id "+key+" --format host-summary\n", 2)
+			"status --request-id " + key + " --format host-summary\n"
 		if got := read(t, h.home+"/calls"); got != want {
 			t.Fatalf("calls %q", got)
 		}
@@ -192,7 +204,6 @@ func TestT15_HostLaunch(t *testing.T) {
 		h.call(t, 2, "status", "R")
 		want := []string{
 			"plan --explain --task task.md --task-authority host --head HEAD --base main --request-id " + key,
-			"status --request-id " + key,
 			"recheck R --head HEAD --request-id " + recheck,
 			"review --plan P --request-id " + review,
 			"plan --dry-run --task ./task.md --task-authority host --head HEAD --base main",
@@ -213,20 +224,34 @@ func TestT15_HostSetupAndText(t *testing.T) {
 			t.Fatal(err)
 		}
 		write(t, h.home+"/.local/bin/taskcheck", double, 0700)
-		if got := h.call(t, 2, "review", "task.md"); !strings.Contains(got, `"presets":["claude","codex","pair","delegate"]`) {
+		started := h.call(t, 0, "review", "task.md")
+		if !strings.HasPrefix(started, `{"state":"started","request_id":"`) {
+			t.Fatal(started)
+		}
+		if err := schemas.Validate("host_summary", []byte(started)); err != nil {
+			t.Fatal(err)
+		}
+		if got := h.call(t, 2, "status"); !strings.Contains(got, `"presets":["claude","codex","pair","delegate"]`) {
 			t.Fatal(got)
 		}
 		h.call(t, 0, "setup", "delegate")
 		h.env = []string{"TASKCHECK_HOST_HOME="}
 		h.input = "  PRIVATE_TEXT\n$(touch marker) ' $HOME  \n\n"
 		h.summary = strings.Replace(h.summary, `"state":`, `"model_isolation":"owner_profile","authority":"owner_input","channel":"host_command","task_sha256":"`+strings.Repeat("a", 64)+`","state":`, 1)
-		raw := h.call(t, 0, "review", "-")
+		id := receipt(t, h.call(t, 0, "review", "-"))
+		raw := h.call(t, 0, "status", "--request-id", id)
 		if got := read(t, h.home+"/input"); got != h.input || strings.Contains(read(t, h.home+"/calls"), "PRIVATE_TEXT") || !strings.Contains(raw, "owner_profile") {
 			t.Fatal("task bytes, argv or summary mismatch")
 		}
 		files, err := os.ReadDir(h.home + "/.local/state/taskcheck/requests")
-		if err != nil || len(files) != 1 || files[0].Name() != "last" {
-			t.Fatal(files, err)
+		names := []string{}
+		for _, f := range files {
+			names = append(names, f.Name())
+		}
+		// Two runs left their results and the receipt of the last one; the
+		// task text itself was never kept.
+		if err != nil || len(names) != 3 || !strings.Contains(strings.Join(names, " "), id+".result") || !strings.Contains(strings.Join(names, " "), "last") {
+			t.Fatal(names, err)
 		}
 	})
 }
@@ -258,7 +283,9 @@ func TestT44_HostPrivacy(t *testing.T) {
 		}
 		write(t, h.home+"/verified", "v1 summary", 0600)
 		h.env = []string{"MODE=leak"}
-		h.call(t, 2, "review", "task.md", "main", "HEAD")
+		h.call(t, 0, "review", "task.md", "main", "HEAD")
+		h.call(t, 2, "status")
+		h.call(t, 2, "wait")
 		if read(t, h.home+"/calls") == before {
 			t.Fatal("double did not run")
 		}
@@ -289,7 +316,8 @@ func TestT64_HostExit(t *testing.T) {
 			r.Complete = tc.code == 10
 			h.summary = encode(t, r)
 			h.env = []string{"CODE=" + strconv.Itoa(tc.code)}
-			raw := h.call(t, tc.code, "review", "task.md", "main", "HEAD")
+			id := receipt(t, h.call(t, 0, "review", "task.md", "main", "HEAD"))
+			raw := h.call(t, tc.code, "wait", "--request-id", id, "5")
 			r.Request = receipt(t, raw)
 			var got report.Summary
 			if err := schemas.Decode([]byte(raw), &got); err != nil || got != report.Host(r) {
@@ -325,5 +353,46 @@ func TestT64_HostLabels(t *testing.T) {
 				t.Fatalf("%s %v", raw, err)
 			}
 		}
+	})
+}
+
+// A missing sign-in reaches the host as one error: the client and the exact
+// command, nothing else of the CLI output.
+func TestHostLoginError(t *testing.T) {
+	eachHost(t, func(t *testing.T, h *host) {
+		for _, tc := range []struct{ line, want string }{
+			{`{"reason":"auth_required","client":"codex","login_command":"codex login","exit_code":3}`,
+				`{"state":"error","reason":"auth_required","client":"codex","login_command":"codex login","exit_code":3}` + "\n"},
+			{`{"reason":"auth_required","client":"claude,codex","login_command":"claude auth login; codex login","exit_code":3}`,
+				`{"state":"error","reason":"auth_required","client":"claude,codex","login_command":"claude auth login; codex login","exit_code":3}` + "\n"},
+			{`{"reason":"auth_required","client":"claude","login_command":"CLAUDE_CONFIG_DIR=\"/o/cli-home/claude-code\" claude auth login","exit_code":3}`,
+				`{"state":"error","reason":"auth_required","client":"claude","login_command":"CLAUDE_CONFIG_DIR=\"/o/cli-home/claude-code\" claude auth login","exit_code":3}` + "\n"},
+			{`{"reason":"auth_required","client":"codex","login_command":"codex login $(PRIVATE_X)","exit_code":3}`, `{"state":"error","exit_code":3}` + "\n"},
+		} {
+			h.env = []string{"MODE=login", "LOGIN=" + tc.line}
+			key := receipt(t, h.call(t, 0, "plan", "task.md", "main", "HEAD"))
+			got := h.call(t, 3, "status", "--request-id", key)
+			if got != tc.want {
+				t.Fatalf("%s\nwant %s", got, tc.want)
+			}
+			if tc.want != `{"state":"error","exit_code":3}`+"\n" {
+				if err := schemas.Validate("host_summary", []byte(got)); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+	})
+}
+
+// review returns before the run ends; wait returns the summary once saved.
+func TestHostBackground(t *testing.T) {
+	eachHost(t, func(t *testing.T, h *host) {
+		h.env = []string{"MODE=slow"}
+		key := receipt(t, h.call(t, 0, "review", "task.md", "main", "HEAD"))
+		if receipt(t, h.call(t, 0, "wait", "--request-id", key, "30")) != key {
+			t.Fatal("wait lost the request")
+		}
+		h.call(t, 2, "wait", "--request-id", key, "541")
+		h.call(t, 2, "wait", "--request-id", "../x")
 	})
 }

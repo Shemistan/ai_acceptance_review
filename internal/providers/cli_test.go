@@ -21,11 +21,11 @@ import (
 )
 
 type recording struct {
-	driver                              providers.Driver
-	raw, final                          []byte
-	exit                                error
-	commands                            []runner.Command
-	authFail, ownerOnly, settingSources bool
+	driver                           providers.Driver
+	raw, final                       []byte
+	exit                             error
+	commands                         []runner.Command
+	authFail, broken, settingSources bool
 }
 
 func (r *recording) Execute(_ context.Context, cmd runner.Command) (runner.Output, error) {
@@ -38,11 +38,15 @@ func (r *recording) Execute(_ context.Context, cmd runner.Command) (runner.Outpu
 	case slices.Equal(cmd.Args, spec.Help):
 		text = strings.Join(spec.Flags, " ") + " --model --bare"
 		if r.settingSources {
-			text += " --setting-sources"
+			text += " " + strings.Join(spec.Optional, " ")
 		}
 	case slices.Equal(cmd.Args, spec.Login):
-		if r.authFail || r.ownerOnly && !slices.Contains(cmd.Env, "HOME="+os.Getenv("HOME")) {
-			text = "Logged in using API key"
+		if r.broken {
+			return runner.Output{Stderr: []byte("Error: Operation not permitted")}, errors.New("exit 1")
+		} else if r.authFail && spec.Binary == "claude" {
+			return runner.Output{Stdout: []byte(`{"loggedIn":false,"authMethod":"none"}`)}, errors.New("exit 1")
+		} else if r.authFail {
+			return runner.Output{Stderr: []byte("Not logged in\n")}, errors.New("exit 1")
 		} else if spec.Binary == "claude" {
 			text = `{"loggedIn":true,"authMethod":"claude.ai"}`
 		} else {
@@ -119,6 +123,26 @@ func TestT12_CLIResults(t *testing.T) {
 				t.Fatal(err, out)
 			}
 			good := *r
+			if name == "claude-code" {
+				// Claude Code 2.1.352 answers the schema through its own
+				// structured output tool: the turn ends with tool_use.
+				r.raw = bytes.ReplaceAll(r.raw, []byte(`"stop_reason":"end_turn"`), []byte(`"stop_reason":"tool_use","num_turns":2,"permission_denials":[]`))
+				r.raw = bytes.Replace(r.raw, []byte(`"num_turns":1,`), nil, 1)
+				if _, err := c.Run(t.Context(), request); err != nil {
+					t.Fatal("structured output tool", err)
+				}
+				*r = good
+				r.raw = bytes.ReplaceAll(r.raw, []byte(`"stop_reason":"end_turn"`), []byte(`"stop_reason":"tool_use","permission_denials":[{"tool_name":"Bash"}]`))
+				if _, err := c.Run(t.Context(), request); err == nil {
+					t.Fatal("accepted a denied tool request")
+				}
+				*r = good
+				r.raw = bytes.ReplaceAll(r.raw, []byte("structured_output"), []byte("text"))
+				r.raw = bytes.ReplaceAll(r.raw, []byte(`"stop_reason":"end_turn"`), []byte(`"stop_reason":"tool_use"`))
+				if _, err := c.Run(t.Context(), request); err == nil {
+					t.Fatal("accepted tool_use without a structured answer")
+				}
+			}
 			for _, bad := range []string{"empty", "refusal", "broken", "exit", "job", "extra", "tool", "missing", "duplicate", "schema"} {
 				*r = good
 				body := &r.raw
@@ -223,8 +247,24 @@ func TestT13_BillingIsolation(t *testing.T) {
 		}
 		c.Config.Privacy.AllowedProfiles = []string{"solo"}
 		r.authFail = true
-		if _, err := c.Run(t.Context(), request); !errors.Is(err, providers.ErrAuth) {
+		_, err := c.Run(t.Context(), request)
+		var login *providers.LoginError
+		want := map[string]string{"claude-code": "claude auth login", "codex-cli": "codex login"}[name]
+		if !errors.Is(err, providers.ErrAuth) || !errors.As(err, &login) || login.Command != want || login.Client != providers.Client(name) ||
+			!strings.Contains(err.Error(), login.Client) || !strings.Contains(err.Error(), want) {
 			t.Fatal("auth mismatch", err)
+		}
+		for _, cmd := range r.commands {
+			if len(cmd.Input) > 0 {
+				t.Fatal("billable call without sign-in")
+			}
+		}
+		// A client that cannot report its state is unavailable: signing in
+		// again would not help, so no login command is offered.
+		c, r = client(t, name, nil)
+		r.broken = true
+		if _, err := c.Run(t.Context(), request); errors.Is(err, providers.ErrAuth) || !errors.Is(err, providers.ErrIncompatible) {
+			t.Fatal("broken status", err)
 		}
 	}
 }

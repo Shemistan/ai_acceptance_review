@@ -74,7 +74,7 @@ func TestT15_HostPresets(t *testing.T) {
 					t.Fatal(err)
 				}
 				o := c.Orchestration
-				if c.Checks.Mode != "auto" || c.Privacy.HostOutput != "summary" || c.Limits.CostPolicy != "observe" || o.Orchestrator != o.Auditor {
+				if c.Checks.Mode != "auto" || c.Privacy.HostOutput != "summary" || c.Limits.CostPolicy != "observe" || o.Orchestrator != o.Extractor {
 					t.Fatal(c)
 				}
 				for _, p := range c.Profiles {
@@ -88,7 +88,7 @@ func TestT15_HostPresets(t *testing.T) {
 						t.Fatal(o)
 					}
 				case "pair":
-					if o.Orchestrator != "claude" || o.Mode != "matrix" || c.Limits.Parallel != 2 || !slices.Equal(o.Reviewers, []string{"claude", "codex"}) {
+					if o.Orchestrator != "claude" || o.Auditor != "codex" || o.Mode != "matrix" || c.Limits.Parallel != 2 || !slices.Equal(o.Reviewers, []string{"claude", "codex"}) {
 						t.Fatal(o)
 					}
 				case "delegate":
@@ -99,11 +99,85 @@ func TestT15_HostPresets(t *testing.T) {
 				write(t, path, []byte("owner config"))
 				f.call(t, 2, nil, args...)
 				if string(read(t, path)) != "owner config" {
-					t.Fatal("replaced owner config")
+					t.Fatal("replaced unreadable owner config")
 				}
 			})
 		}
 	}
+}
+
+// setup PRESET on an existing configuration switches the way of checking
+// and leaves every other setting of the owner as it was.
+func TestSetupSwitchesPreset(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("PATH", dir)
+	t.Setenv("CI", "")
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	for _, name := range []string{"claude", "codex"} {
+		write(t, filepath.Join(dir, name), []byte("fake"))
+		if err := os.Chmod(filepath.Join(dir, name), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f := fixture{proc: &spy{}}
+	setup := func(name string, extra ...string) config.Config {
+		t.Helper()
+		args := append([]string{"configure", "--preset", name, "--non-interactive", "--format", "host-summary"}, extra...)
+		if got := string(f.call(t, 0, nil, args...)); got != "{\"state\":\"configured\",\"exit_code\":0}\n" {
+			t.Fatal(got)
+		}
+		c, err := config.Load(t.Context(), "", true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	setup("pair")
+	path := filepath.Join(config.Dir(), "config.yaml")
+	// The owner's own edits: a comment, a longer timeout, a narrower check list.
+	data := strings.Replace(string(read(t, path)), "run_timeout: 20m", "run_timeout: 45m # owner", 1)
+	data = strings.Replace(data, "        - csv-authorized\n", "", 1)
+	if !strings.Contains(data, "45m # owner") {
+		t.Fatal("fixture: run_timeout not found")
+	}
+	write(t, path, []byte(data))
+	keep := func(c config.Config) {
+		t.Helper()
+		if c.Limits.RunTimeout != "45m" || slices.Contains(c.Checks.Allowed, "csv-authorized") || !strings.Contains(string(read(t, path)), "# owner") {
+			t.Fatal("owner settings lost", c.Limits, c.Checks.Allowed)
+		}
+		if fi, err := os.Stat(path); err != nil || fi.Mode().Perm() != 0600 {
+			t.Fatal(fi, err)
+		}
+	}
+	c := setup("claude")
+	keep(c)
+	if len(c.Profiles) != 1 || c.Profiles["solo"].Adapter != "claude-code" || !slices.Equal(c.Privacy.AllowedProfiles, []string{"solo"}) ||
+		c.Orchestration.Orchestrator != "solo" || !slices.Equal(c.Orchestration.Reviewers, []string{"solo"}) || c.Orchestration.Mode == "matrix" {
+		t.Fatal(c.Profiles, c.Orchestration)
+	}
+	// The dedicated profile is chosen explicitly and survives a later switch.
+	c = setup("pair", "--login", "clean")
+	keep(c)
+	if !slices.Equal(c.Orchestration.Reviewers, []string{"claude", "codex"}) || c.Orchestration.Mode != "matrix" || c.Limits.Parallel != 2 || c.Limits.MaxCalls < 24 ||
+		c.Profiles["claude"].Login != "clean" || c.Profiles["codex"].Login != "clean" {
+		t.Fatal(c.Profiles, c.Orchestration, c.Limits)
+	}
+	c = setup("delegate")
+	if c.Profiles["codex"].Login != "clean" || !slices.Equal(c.Orchestration.Reviewers, []string{"codex"}) {
+		t.Fatal(c.Profiles, c.Orchestration)
+	}
+	c = setup("pair", "--login", "owner")
+	keep(c)
+	if c.Profiles["claude"].Login != "" || c.Profiles["codex"].Login != "" {
+		t.Fatal("owner sign-in is the default and needs no field", c.Profiles)
+	}
+	before := string(read(t, path))
+	setup("pair")
+	if string(read(t, path)) != before {
+		t.Fatal("repeated setup changed the file")
+	}
+	f.call(t, 2, nil, "configure", "--preset", "pair", "--login", "other", "--non-interactive", "--format", "host-summary")
 }
 
 func TestT24_AutoChecks(t *testing.T) {

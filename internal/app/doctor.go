@@ -16,13 +16,27 @@ type Tool struct {
 	Version string   `json:"version"`
 	Missing []string `json:"missing_flags"`
 }
+
+// Login is the sign-in check of one CLI profile: the client, the mode
+// (owner's sign-in or the dedicated clean profile), whether it is signed in,
+// and the isolation the model calls will have. No model call is made.
+type Login struct {
+	Profile   string `json:"profile_id"`
+	Client    string `json:"client"`
+	Mode      string `json:"login"`
+	SignedIn  bool   `json:"signed_in"`
+	Isolation string `json:"model_isolation,omitempty"`
+	Command   string `json:"login_command,omitempty"`
+	Error     string `json:"error,omitempty"`
+}
 type Diagnosis struct {
-	Go          string `json:"go"`
-	Tools       []Tool `json:"tools"`
-	Settings    string `json:"settings"`
-	Schemas     string `json:"schemas"`
-	Isolation   string `json:"isolation"`
-	Limitations string `json:"limitations"`
+	Go          string  `json:"go"`
+	Tools       []Tool  `json:"tools"`
+	Logins      []Login `json:"logins"`
+	Settings    string  `json:"settings"`
+	Schemas     string  `json:"schemas"`
+	Isolation   string  `json:"isolation"`
+	Limitations string  `json:"limitations"`
 }
 
 var version = regexp.MustCompile(`[0-9]+\.[0-9]+(?:\.[0-9]+)?(?:-[A-Za-z0-9.-]+)?`)
@@ -31,7 +45,7 @@ func Doctor(ctx context.Context, proc runner.Process, repo string, profiles int)
 	if err := schemas.Check(); err != nil {
 		return Diagnosis{}, err
 	}
-	d := Diagnosis{Go: runtime.Version(), Settings: fmt.Sprintf("проверены, профилей %d", profiles), Schemas: "v1 OK", Isolation: "Docker CLI недоступен", Limitations: "Без сети нельзя проверить доступность моделей, авторизацию, квоты и цены. Стенд и изоляция не проверялись. Для строгой изоляции можно один раз войти в чистый профиль TaskCheck."}
+	d := Diagnosis{Go: runtime.Version(), Settings: fmt.Sprintf("проверены, профилей %d", profiles), Schemas: "v1 OK", Isolation: "Docker CLI недоступен", Logins: []Login{}, Limitations: "Без сети нельзя проверить доступность моделей, квоты и цены. Стенд не проверялся. Вход проверен локально, без вызова модели."}
 	for _, name := range []string{"git", "docker", "claude", "codex"} {
 		tool := Tool{Name: name, Version: "unavailable", Missing: []string{}}
 		raw, err := proc.Run(ctx, repo, name, nil, "--version")
@@ -79,6 +93,23 @@ func (d Diagnosis) Markdown() string {
 		fmt.Fprintf(&b, "- %s — %s", t.Name, t.Version)
 		if len(t.Missing) > 0 {
 			fmt.Fprintf(&b, ", не подтверждены %s", strings.Join(t.Missing, ", "))
+		}
+		b.WriteByte('\n')
+	}
+	if len(d.Logins) > 0 {
+		b.WriteString("\nВход в CLI:\n")
+	}
+	for _, l := range d.Logins {
+		switch {
+		case l.SignedIn:
+			fmt.Fprintf(&b, "- %s (%s) — вход есть, %s, model_isolation=%s", l.Profile, l.Client, l.Mode, l.Isolation)
+			if l.Isolation == "owner_profile" {
+				b.WriteString(" — пониженная изоляция: глобальные инструкции владельца могут попасть к модели")
+			}
+		case l.Command != "":
+			fmt.Fprintf(&b, "- %s (%s) — нет входа, выполните: %s", l.Profile, l.Client, l.Command)
+		default:
+			fmt.Fprintf(&b, "- %s (%s) — недоступен: %s", l.Profile, l.Client, l.Error)
 		}
 		b.WriteByte('\n')
 	}

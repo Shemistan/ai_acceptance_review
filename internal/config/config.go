@@ -35,6 +35,10 @@ type Profile struct {
 	MaxParallel  int      `json:"max_parallel"`
 	QuotaGroup   string   `json:"quota_group,omitempty"`
 	APIKeyEnv    string   `json:"api_key_env,omitempty"`
+	// Login selects the sign-in used by auth: cli. The default "owner" is the
+	// owner's existing Claude or Codex sign-in; "clean" is the dedicated
+	// TaskCheck profile under cli-home, chosen explicitly.
+	Login string `json:"login,omitempty"`
 }
 
 // A text review may contain task excerpts, source code and metadata. An
@@ -256,6 +260,9 @@ func Parse(data []byte) (Config, error) {
 			}
 		} else if p.Binary != "" || p.Endpoint != "" || p.CostBound != nil {
 			return Config{}, fmt.Errorf("profiles.%s: unsupported transport or price bound", id)
+		}
+		if p.Login != "" && (p.Auth != "cli" || p.Adapter == "external-json-v1") {
+			return Config{}, fmt.Errorf("profiles.%s.login: only for auth cli of claude-code or codex-cli", id)
 		}
 		if p.Auth == "api" && p.APIKeyEnv == "" {
 			return Config{}, fmt.Errorf("profiles.%s.api_key_env: required for API authorization", id)

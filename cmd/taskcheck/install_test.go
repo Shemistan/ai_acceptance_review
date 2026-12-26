@@ -196,7 +196,12 @@ printf '\n' >> "$HOME/calls"`)
 				}
 				return string(out)
 			}
-			if got := call(2, "review", "task.md"); !strings.Contains(got, `"presets":["claude","codex","pair","delegate"]`) {
+			// The run starts in the background; the installed binary saves the
+			// summary, wait returns it.
+			if got := call(0, "review", "task.md"); !strings.HasPrefix(got, `{"state":"started","request_id":"`) {
+				t.Fatal(got)
+			}
+			if got := call(2, "wait", "30"); !strings.Contains(got, `"presets":["claude","codex","pair","delegate"]`) {
 				t.Fatal(got)
 			}
 			call(0, "setup", host)

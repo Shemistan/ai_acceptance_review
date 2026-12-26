@@ -3,7 +3,7 @@
   "$id": "urn:taskcheck:v1:report",
   "type": "object",
   "properties": {
-    "model_isolation": {"enum": ["owner_profile", "clean_profile", "api"]},
+    "model_isolation": {"enum": ["client_flags", "owner_profile", "clean_profile", "api"]},
     "schema_version": {"type": "integer", "const": 1},
     "plan_id": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$"},
     "parent_plan_id": {"type": ["string", "null"], "maxLength": 1048576},
