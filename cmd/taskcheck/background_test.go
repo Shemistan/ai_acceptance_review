@@ -47,7 +47,7 @@ func TestDetachedRun(t *testing.T) {
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatal("result before the run ended", err)
 	}
-	if _, err := os.Stat(path + ".pid"); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, key+".pid")); err != nil {
 		t.Fatal("pid file", err)
 	}
 	if _, err = w.WriteString("synthetic task\n"); err != nil {

@@ -81,7 +81,7 @@ func detach(args []string, path string, stdin *os.File, out io.Writer) int {
 		return 4
 	}
 	pid := strconv.Itoa(cmd.Process.Pid)
-	_ = writeAtomic(path+".pid", []byte(pid+"\n"))
+	_ = writeAtomic(strings.TrimSuffix(path, ".result")+".pid", []byte(pid+"\n"))
 	_ = cmd.Process.Release()
 	fmt.Fprintf(out, "{\"state\":\"started\",\"request_id\":%q,\"exit_code\":0}\n", key)
 	return 0

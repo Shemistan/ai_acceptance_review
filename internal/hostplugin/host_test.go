@@ -24,6 +24,14 @@ if [[ -n ${TASKCHECK_DETACH-} ]]; then
     # Like the CLI: run in the background, save "code\nsummary", answer at once.
     path=$TASKCHECK_DETACH
     unset TASKCHECK_DETACH
+    if [[ $MODE == bg ]]; then
+        # Truly in the background, with the pid file the wrapper checks.
+        ( /bin/sleep 2; out=$("$0" "$@"); printf '%s\n%s\n' "$?" "$out" > "$path.tmp" && /bin/mv "$path.tmp" "$path" ) </dev/null >/dev/null 2>&1 &
+        printf '%s\n' "$!" > "${path%.result}.pid"
+        while (( $# )); do [[ $1 == --request-id ]] && key=$2; shift; done
+        printf '{"state":"started","request_id":"%s","exit_code":0}\n' "$key"
+        exit 0
+    fi
     out=$("$0" "$@")
     printf '%s\n%s\n' "$?" "$out" > "$path.tmp" && /bin/mv "$path.tmp" "$path"
     while (( $# )); do [[ $1 == --request-id ]] && key=$2; shift; done
@@ -44,6 +52,9 @@ done
 if [[ $command == configure ]]; then
     echo '{"state":"configured","exit_code":0}'
     exit
+fi
+if [[ $command == status && $MODE == bg ]]; then
+    exit 2 # The run has not saved its first state yet.
 fi
 if [[ $command != status ]]; then
     if [[ $file == - ]]; then /bin/cat > "$HOME/input"; fi
@@ -394,5 +405,18 @@ func TestHostBackground(t *testing.T) {
 		}
 		h.call(t, 2, "wait", "--request-id", key, "541")
 		h.call(t, 2, "wait", "--request-id", "../x")
+		// A real background run: before its first saved state status says
+		// preparing, wait then returns the final summary.
+		h.env = []string{"MODE=bg"}
+		key = receipt(t, h.call(t, 0, "review", "task.md", "main", "HEAD"))
+		if got := h.call(t, 0, "status", "--request-id", key); got != `{"state":"preparing","request_id":"`+key+`","exit_code":0}`+"\n" {
+			t.Fatal(got)
+		}
+		if err := schemas.Validate("host_summary", []byte(`{"state":"preparing","request_id":"`+key+`","exit_code":0}`)); err != nil {
+			t.Fatal(err)
+		}
+		if got := h.call(t, 0, "wait", "--request-id", key, "30"); !strings.Contains(got, `"verdict":"accepted"`) || receipt(t, got) != key {
+			t.Fatal(got)
+		}
 	})
 }
